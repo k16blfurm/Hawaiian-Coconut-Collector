@@ -28,6 +28,7 @@ const BUILDINGS = [
 const COST_GROWTH = 1.15;
 const WORKER_GROWTH = 1.4;
 const EXPAND_BASE = 600, EXPAND_GROWTH = 1.7, EXPAND_RADIUS = 4, EXPAND_BOOST = 1.05;
+const DAY_LENGTH_SECONDS = 120;   // real seconds per in-game day (tunable)
 
 // --- upgrade tech-tree (hub + branches with dependencies) ---------------------
 // kind: 'forage' (manual clicks), 'speed' (workers collect faster),
@@ -86,6 +87,8 @@ const state = {
   upgrades: {},   // tree upgrade id -> purchased
   islandExpands: 0,
   placements: [], // { type, x, z }
+  timeOfDay: 0.30, // 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
+  day: 1,
 };
 BUILDINGS.forEach(b => { state.owned[b.id] = 0; state.workers[b.id] = 0; });
 
@@ -163,6 +166,7 @@ function save() {
       food: state.food, totalFood: state.totalFood, clicks: state.clicks, clickBase: state.clickBase,
       owned: state.owned, workers: state.workers,
       upgrades: state.upgrades, islandExpands: state.islandExpands, placements: state.placements,
+      timeOfDay: state.timeOfDay, day: state.day,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (e) { /* storage unavailable — game keeps running */ }
@@ -180,6 +184,9 @@ function load() {
     });
     if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = {};
     if (!Array.isArray(state.placements)) state.placements = [];
+    // day/night clock defaults (older saves won't have these)
+    if (typeof state.timeOfDay !== 'number' || state.timeOfDay < 0 || state.timeOfDay >= 1) state.timeOfDay = 0.30;
+    if (typeof state.day !== 'number' || state.day < 1) state.day = 1;
     // migrate legacy islandUpgrades into the unified upgrades map
     if (state.islandUpgrades) {
       for (const id of ['fertile', 'grove', 'chief', 'net', 'hoe', 'knife', 'oil']) {
@@ -296,11 +303,19 @@ function renderTree() {
   }
 }
 
+function dayPhase(t) {
+  if (t < 0.20 || t >= 0.85) return 'Night';
+  if (t < 0.35) return 'Morning';
+  if (t < 0.65) return 'Day';
+  return 'Evening';
+}
+
 function renderHUD() {
   $('food').textContent = fmt(state.food);
   $('cps').textContent = fmt(cps()) + ' /s';
   $('clicks').textContent = fmt(clickPower()) + ' per forage';
   $('total').textContent = 'lifetime: ' + fmt(state.totalFood) + ' ʻai · island tier ' + (state.islandExpands + 1);
+  $('timeOfDay').textContent = 'Day ' + state.day + ' · ' + dayPhase(state.timeOfDay);
 }
 
 function renderPlacementHint() {
@@ -446,6 +461,7 @@ for (const b of BUILDINGS) {
 for (let i = 0; i < state.islandExpands; i++) scene.growIsland(EXPAND_RADIUS);
 if (state.upgrades.fertile) scene.bloomFlowers();
 if (state.upgrades.grove) scene.addGrove();
+scene.setTimeOfDay(state.timeOfDay);   // set the sky to the saved time before first paint
 renderHUD(); renderShop(); renderWorkers(); renderTree(); renderPlacementHint();
 $('menuBtn').addEventListener('click', toggleMenu);
 $('pauseBtn').addEventListener('click', togglePause);
@@ -461,6 +477,9 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!paused) {
+    // day/night clock — this is what survival mechanics will key off of
+    state.timeOfDay += dt / DAY_LENGTH_SECONDS;
+    if (state.timeOfDay >= 1) { state.timeOfDay -= 1; state.day++; }
     const gain = cps() * dt;
     if (gain > 0) { state.food += gain; state.totalFood += gain; }
     // workers visibly collect on a rhythm; speed upgrades make it faster
@@ -471,6 +490,7 @@ function loop(now) {
       if (burstAcc[b.id] >= interval) { burstAcc[b.id] = 0; scene.workerPulse(b.id); }
     }
   }
+  scene.setTimeOfDay(state.timeOfDay);   // repaint sky/sun/stars/lights/ocean
   acc += dt;
   if (acc > 0.5) {
     acc = 0;

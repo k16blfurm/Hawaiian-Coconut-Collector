@@ -87,13 +87,26 @@ export function createScene(canvas, opts = {}) {
   const grassTex = grainTexture('#4a8f4c', '#2d6a34', '#63b566');
   grassTex.repeat.set(3, 3);
 
-  // --- sky dome (vivid gradient + drifting clouds + sun glow, all in-shader) ---
+  // --- sky dome (day/night gradient + drifting clouds + sun + stars, in-shader) ---
   const skyMat = new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false,
-    uniforms: { uTime: { value: 0 } },
+    uniforms: {
+      uTime: { value: 0 },
+      uTop: { value: new THREE.Vector3(0.20, 0.42, 0.78) },
+      uMid: { value: new THREE.Vector3(0.45, 0.62, 0.86) },
+      uHor: { value: new THREE.Vector3(1.00, 0.80, 0.58) },
+      uSunDir: { value: new THREE.Vector3(-0.55, 0.10, -0.80).normalize() },
+      uSunColor: { value: new THREE.Vector3(1.0, 0.93, 0.80) },
+      uSunIntensity: { value: 1.0 },
+      uStarIntensity: { value: 0.0 },
+      uDaylight: { value: 1.0 },
+    },
     vertexShader: `varying vec3 vPos; void main(){ vPos=position; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.0); }`,
     fragmentShader: `
       uniform float uTime;
+      uniform vec3 uTop, uMid, uHor;
+      uniform vec3 uSunDir, uSunColor;
+      uniform float uSunIntensity, uStarIntensity, uDaylight;
       varying vec3 vPos;
       float hash(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
       float noise(vec2 p){
@@ -106,21 +119,29 @@ export function createScene(canvas, opts = {}) {
       void main(){
         vec3 n = normalize(vPos);
         float h = n.y*0.5+0.5;
-        vec3 top = vec3(0.20,0.42,0.78);
-        vec3 mid = vec3(0.45,0.62,0.86);
-        vec3 hor = vec3(1.00,0.80,0.58);
-        vec3 col = mix(hor, mid, smoothstep(0.0,0.45,h));
-        col = mix(col, top, smoothstep(0.45,0.9,h));
-        // drifting clouds in the upper sky
+        vec3 col = mix(uHor, uMid, smoothstep(0.0,0.45,h));
+        col = mix(col, uTop, smoothstep(0.45,0.9,h));
+        // drifting clouds in the upper sky (dimmer at night)
         vec2 uv = vPos.xz/70.0 + vec2(uTime*0.03, uTime*0.012);
         float c = fbm(uv);
         float cloud = smoothstep(0.40,0.60,c) * smoothstep(0.30,0.55,h);
-        col = mix(col, vec3(1.0,0.98,0.95), cloud*0.85);
-        // sun glow near the horizon
-        vec3 sunDir = normalize(vec3(-0.55,0.10,-0.80));
-        float d = distance(n, sunDir);
-        col += vec3(1.0,0.85,0.55)*smoothstep(0.40,0.0,d)*0.55;
-        col = mix(col, vec3(1.0,0.96,0.82), smoothstep(0.13,0.0,d));
+        col = mix(col, vec3(1.0,0.98,0.95), cloud*0.85*(0.35+0.65*uDaylight));
+        // sun glow — rises and sets, fades out at night
+        float d = distance(n, uSunDir);
+        col += uSunColor * smoothstep(0.40,0.0,d) * 0.55 * uSunIntensity;
+        col = mix(col, uSunColor, smoothstep(0.13,0.0,d) * uSunIntensity);
+        // stars — night only, sparse, twinkling
+        vec2 p = (n.xz*0.5 + vec2(n.y)) * 30.0;
+        vec2 cell = floor(p);
+        vec2 f = fract(p);
+        float cellRnd = hash(cell);
+        float hasStar = step(0.97, cellRnd);
+        vec2 starPos = vec2(hash(cell+1.0), hash(cell+2.0));
+        float dist = length(f - starPos);
+        float star = hasStar * smoothstep(0.16, 0.0, dist);
+        star *= (0.55 + 0.45*sin(uTime*3.0 + cellRnd*50.0));
+        star *= smoothstep(0.0, 0.45, n.y) * uStarIntensity;
+        col += vec3(0.90,0.95,1.05) * star;
         gl_FragColor = vec4(col,1.0);
       }`
   });
@@ -129,7 +150,7 @@ export function createScene(canvas, opts = {}) {
 
   // --- ocean (animated shader water, turquoise + foam + glints) --------------
   const waterMat = new THREE.ShaderMaterial({
-    uniforms: { uTime: { value: 0 } },
+    uniforms: { uTime: { value: 0 }, uDaylight: { value: 1.0 } },
     vertexShader: `
       uniform float uTime;
       varying float vElev; varying vec2 vUv; varying vec3 vWorld;
@@ -144,6 +165,7 @@ export function createScene(canvas, opts = {}) {
       }`,
     fragmentShader: `
       uniform float uTime;
+      uniform float uDaylight;
       varying float vElev; varying vec2 vUv; varying vec3 vWorld;
       void main(){
         vec3 deep = vec3(0.015,0.10,0.30);
@@ -152,13 +174,14 @@ export function createScene(canvas, opts = {}) {
         float t = clamp(vElev*0.5+0.5, 0.0, 1.0);
         vec3 col = mix(deep, mid, smoothstep(0.0,0.6,t));
         col = mix(col, shal, smoothstep(0.6,1.0,t));
+        col *= (0.35 + 0.65*uDaylight);               // darker, moodier water at night
         // foam on wave crests
         float foam = smoothstep(0.75, 1.1, vElev);
-        col = mix(col, vec3(0.92,0.97,1.0), foam*0.55);
-        // sun glints / sparkles
+        col = mix(col, vec3(0.92,0.97,1.0), foam*0.55*(0.35+0.65*uDaylight));
+        // sun glints / sparkles (fade out at night)
         float sp = sin(vWorld.x*1.5+uTime*2.2)*sin(vWorld.z*1.7-uTime*1.6);
         float glint = smoothstep(0.86,1.0, sp*0.5+0.5);
-        col += vec3(1.0,0.85,0.55)*glint*0.25;
+        col += vec3(1.0,0.85,0.55)*glint*0.25*uDaylight;
         gl_FragColor = vec4(col,1.0);
       }`
   });
@@ -615,6 +638,50 @@ export function createScene(canvas, opts = {}) {
     renderer.setSize(window.innerWidth, window.innerHeight);
   });
 
+  // --- day / night cycle --------------------------------------------------------
+  // timeOfDay in [0,1): 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset.
+  // game.js owns the clock and calls this each frame; it repaints sky, sun, stars,
+  // lights and ocean. This is the foundation the survival mechanics will hang off.
+  const sstep = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
+  const SKY_TOP = [[0.02,0.04,0.10],[0.32,0.26,0.42],[0.20,0.42,0.78]]; // night, twilight, day
+  const SKY_MID = [[0.04,0.07,0.16],[0.52,0.42,0.48],[0.45,0.62,0.86]];
+  const SKY_HOR = [[0.07,0.09,0.20],[1.00,0.56,0.36],[0.98,0.78,0.58]];
+  const SUN_COL = [[0.55,0.62,0.90],[1.00,0.62,0.45],[1.00,0.93,0.80]];
+  const _sd = new THREE.Vector3();
+  function blend3(pal, wN, wT, wD) {
+    return [wN*pal[0][0] + wT*pal[1][0] + wD*pal[2][0],
+            wN*pal[0][1] + wT*pal[1][1] + wD*pal[2][1],
+            wN*pal[0][2] + wT*pal[1][2] + wD*pal[2][2]];
+  }
+  function setTimeOfDay(t) {
+    const sunElev = -Math.cos(t * Math.PI * 2);            // -1 midnight .. +1 noon
+    const wN = 1 - sstep(-0.2, 0.15, sunElev);
+    const wD = sstep(0.15, 0.55, sunElev);
+    const wT = Math.max(0, 1 - wN - wD);
+    const daylight = wD + wT * 0.6;
+    // sky gradient, sun, stars
+    const top = blend3(SKY_TOP, wN, wT, wD), mid = blend3(SKY_MID, wN, wT, wD), hor = blend3(SKY_HOR, wN, wT, wD);
+    skyMat.uniforms.uTop.value.set(top[0], top[1], top[2]);
+    skyMat.uniforms.uMid.value.set(mid[0], mid[1], mid[2]);
+    skyMat.uniforms.uHor.value.set(hor[0], hor[1], hor[2]);
+    _sd.set(-0.55, sunElev * 0.75 + 0.10, -0.80).normalize();
+    const sunCol = blend3(SUN_COL, wN, wT, wD);
+    skyMat.uniforms.uSunDir.value.copy(_sd);
+    skyMat.uniforms.uSunColor.value.set(sunCol[0], sunCol[1], sunCol[2]);
+    skyMat.uniforms.uSunIntensity.value = sstep(-0.15, 0.10, sunElev);
+    skyMat.uniforms.uStarIntensity.value = wN;
+    skyMat.uniforms.uDaylight.value = daylight;
+    // ocean
+    waterMat.uniforms.uDaylight.value = daylight;
+    // lights — bright warm day, orange dawn/dusk, dim cool night
+    sun.intensity = wN * 0.35 + wT * 1.3 + wD * 2.2;
+    sun.color.setRGB(sunCol[0], sunCol[1], sunCol[2]);
+    const hc = blend3(SKY_MID, wN, wT, wD);
+    hemi.intensity = wN * 0.30 + wT * 0.55 + wD * 0.85;
+    hemi.color.setRGB(hc[0], hc[1], hc[2]);
+    fill.intensity = 0.15 + wD * 0.35;
+  }
+
   // --- frame -------------------------------------------------------------------
   let t = 0;
   function render(dt) {
@@ -653,6 +720,7 @@ export function createScene(canvas, opts = {}) {
     startPlacement, cancelPlacement, confirmPlacement,
     growIsland, bloomFlowers, addGrove,
     workerPulse,
+    setTimeOfDay,
     getIslandRadius: () => islandRadius,
   };
 }
