@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Hawaiian Clicker — ʻAi</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script type="importmap">
+    { "imports": { "three": "./vendor/three.module.js" } }
+  </script>
+</head>
+<body>
+  <canvas id="scene"></canvas>
+
+  <div id="hud">
+    <div id="title">
+      <h1>Hawaiian Clicker</h1>
+      <div id="food">0</div>
+      <div class="sub">ʻai · food</div>
+      <div id="cps"></div>
+      <div id="clicks"></div>
+      <div id="total"></div>
+    </div>
+
+    <div id="panel">
+      <h2>Buildings <span class="tag">place them on the island</span></h2>
+      <div id="shop"></div>
+      <h2>Upgrades <span class="tag">click a node to buy</span></h2>
+      <svg id="tree" viewBox="0 0 460 400" aria-label="upgrade tree"></svg>
+      <div class="hint">WASD / arrows to walk · click your character to forage · click buildings to collect · drag to orbit · scroll to zoom</div>
+    </div>
+  </div>
+
+  <div id="placeHint"></div>
+  <button id="menuBtn">☰ Menu</button>
+  <div id="menuOverlay">
+    <div class="menu-card">
+      <button id="pauseBtn">⏸ Pause</button>
+      <button id="resetBtn" class="danger">Reset progress</button>
+    </div>
+  </div>
+  <div id="pausedBanner">Paused</div>
+
+  <script type="module" src="js/game.js"></script>
+</body>
+</html>
