@@ -383,12 +383,61 @@ export function createScene(canvas, opts = {}) {
       scene.add(m); particles.push(m);
     }
   }
-  // a worker "collecting" pulse: sparkle at a random placed building of a type
-  function workerPulse(type) {
-    const groups = buildingGroups.filter(g => g.userData.type === type);
-    if (!groups.length) return;
-    const g = groups[Math.floor(Math.random() * groups.length)];
-    burst(g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 8);
+  // --- visible workers (little figures that work each placed building) --------
+  const WORKER_COLORS = {
+    palm: 0xd9a441, taro: 0x7fb069, canoe: 0x4aa3d9, fishpond: 0x3a8fa0,
+    farm: 0xa0764a, village: 0xc06a8a,
+  };
+  const workerSkinMat = new THREE.MeshStandardMaterial({ color: 0x9a6a4a, roughness: 0.8 });
+  const workerShirtMat = new THREE.MeshStandardMaterial({ color: 0xf5ecdd, roughness: 0.9 });
+  const workerSkirtMats = {};
+  function workerSkirtMat(color) {
+    if (!workerSkirtMats[color]) workerSkirtMats[color] = new THREE.MeshStandardMaterial({ color, roughness: 0.9 });
+    return workerSkirtMats[color];
+  }
+  function makeWorkerFigure(color) {
+    const g = new THREE.Group();
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 12, 12), workerSkinMat);
+    head.position.y = 0.78; head.castShadow = true; g.add(head);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.4, 10), workerShirtMat);
+    torso.position.y = 0.52; torso.castShadow = true; g.add(torso);
+    const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.42, 10), workerSkirtMat(color));
+    skirt.position.y = 0.22; skirt.castShadow = true; g.add(skirt);
+    const armGeo = new THREE.CylinderGeometry(0.04, 0.04, 0.3, 6);
+    const armL = new THREE.Mesh(armGeo, workerSkinMat); armL.position.set(-0.18, 0.5, 0); armL.rotation.z = 0.4; armL.castShadow = true; g.add(armL);
+    const armR = new THREE.Mesh(armGeo, workerSkinMat); armR.position.set(0.18, 0.5, 0); armR.rotation.z = -0.4; armR.castShadow = true; g.add(armR);
+    return g;
+  }
+  const workerFigures = [];
+  // Place hired workers around the buildings of their type (they face the building
+  // and bob as they work). Called whenever the worker count or building layout changes.
+  function syncWorkers(workersByType) {
+    for (const w of workerFigures) scene.remove(w.mesh);
+    workerFigures.length = 0;
+    const byType = {};
+    for (const g of buildingGroups) {
+      const t = g.userData.type;
+      (byType[t] || (byType[t] = [])).push(g);
+    }
+    for (const type in workersByType) {
+      const W = workersByType[type];
+      const buildings = byType[type];
+      if (!buildings || !buildings.length || W <= 0) continue;
+      const N = buildings.length;
+      for (let k = 0; k < W; k++) {
+        const b = buildings[k % N];
+        const angle = (k / W) * Math.PI * 2;
+        const r = 2.3;
+        const mesh = makeWorkerFigure(WORKER_COLORS[type] || 0xd9a441);
+        const wx = b.position.x + Math.cos(angle) * r;
+        const wz = b.position.z + Math.sin(angle) * r;
+        mesh.position.set(wx, 0, wz);
+        mesh.rotation.y = Math.atan2(b.position.x - wx, b.position.z - wz);
+        mesh.userData.phase = Math.random() * Math.PI * 2;
+        scene.add(mesh);
+        workerFigures.push({ mesh });
+      }
+    }
   }
 
   // --- building prop builders (return a group at origin) ----------------------
@@ -692,6 +741,12 @@ export function createScene(canvas, opts = {}) {
     // character movement + camera follow
     updateCharacter(dt);
 
+    // workers bob gently as they work at their building
+    for (const w of workerFigures) {
+      const s = Math.sin(t * 2.5 + w.mesh.userData.phase);
+      w.mesh.position.y = Math.abs(s) * 0.12;
+    }
+
     // particles
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -719,7 +774,7 @@ export function createScene(canvas, opts = {}) {
     addBuilding, addBuildingAt,
     startPlacement, cancelPlacement, confirmPlacement,
     growIsland, bloomFlowers, addGrove,
-    workerPulse,
+    syncWorkers,
     setTimeOfDay,
     getIslandRadius: () => islandRadius,
   };

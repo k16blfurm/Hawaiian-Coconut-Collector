@@ -28,18 +28,26 @@
       <div id="shop"></div>
       <h2>Workers <span class="tag">hire them to collect for you</span></h2>
       <div id="workersShop"></div>
-      <h2>Upgrades <span class="tag">click a node to buy</span></h2>
-      <svg id="tree" viewBox="0 0 460 640" aria-label="upgrade tree"></svg>
-      <div class="hint">WASD walks where the camera looks · click yourself to forage · click buildings to hand-harvest · hire workers to automate · drag to orbit · scroll to zoom</div>
+      <div class="hint">WASD walks where the camera looks · click yourself to forage · click buildings to hand-harvest · hire workers to automate · drag to orbit · scroll to zoom · upgrades live in the ☰ Menu</div>
     </div>
   </div>
 
   <div id="placeHint"></div>
   <button id="menuBtn">☰ Menu</button>
   <div id="menuOverlay">
-    <div class="menu-card">
-      <button id="pauseBtn">⏸ Pause</button>
-      <button id="resetBtn" class="danger">Reset progress</button>
+    <div id="menuBackdrop"></div>
+    <div class="menu-card menu-modal">
+      <div class="menu-head">
+        <h2>ʻĀina — your island</h2>
+        <button id="closeMenuBtn" class="ghost">✕</button>
+      </div>
+      <div class="menu-row">
+        <button id="pauseBtn">⏸ Pause</button>
+        <button id="resetBtn" class="danger">Reset progress</button>
+      </div>
+      <h2>Upgrades <span class="tag">tap a node to buy · hover to learn</span></h2>
+      <svg id="tree" viewBox="0 0 460 480" aria-label="upgrade tree"></svg>
+      <div id="nodeInfo" class="node-info"></div>
     </div>
   </div>
   <div id="pausedBanner">Paused</div>

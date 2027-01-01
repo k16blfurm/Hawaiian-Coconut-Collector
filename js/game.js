@@ -1,13 +1,13 @@
 import { createScene } from './scene.js';
 
 // ---------------------------------------------------------------------------
-// Hawaiian Clicker — game logic (v4)
+// Hawaiian Clicker — game logic (v5)
 // You are a character on the island. Click your character to forage ʻai by
 // hand. Buildings are work sites: you HIRE WORKERS for them (each building
-// holds a limited number), and those workers are the automation that collects
-// ʻai over time. Upgrades live in a tech TREE and boost a specific resource's
-// worker SPEED (collect faster) or YIELD (more ʻai per trip). Pause / reset
-// via the menu. Progress saves.
+// holds a limited number) and visible worker figures appear to collect.
+// Upgrades live in a tech TREE (in the menu): TIERED TOOLS (knife/hoe/net/
+// sickle) you upgrade repeatedly to boost a resource's yield, plus global
+// blessings and island expansion. Day/night cycle. Pause/reset via menu.
 // ---------------------------------------------------------------------------
 
 const SAVE_KEY = 'hawaiian-c…e-v1';
@@ -30,53 +30,76 @@ const WORKER_GROWTH = 1.4;
 const EXPAND_BASE = 600, EXPAND_GROWTH = 1.7, EXPAND_RADIUS = 4, EXPAND_BOOST = 1.05;
 const DAY_LENGTH_SECONDS = 120;   // real seconds per in-game day (tunable)
 
+// --- tiered tools (upgrade repeatedly; each tier boosts its resource's yield) --
+// A tool has 4 tiers. Buying tier N multiplies its target resources' worker
+// yield. Tiers are strictly sequential — you must own tier N-1 first.
+const TOOLS = [
+  { id: 'knife', name: 'Knife', haw: 'Wuhu', targets: ['palm'],
+    desc: 'Sharpens your harvesting — palm workers collect more ʻai.',
+    tiers: [
+      { name: 'Sharpened', mult: 1.3, cost: 150 },
+      { name: 'Fine',      mult: 1.6, cost: 1200 },
+      { name: 'Keen',      mult: 2.0, cost: 8000 },
+      { name: 'Legendary', mult: 2.6, cost: 60000 },
+    ] },
+  { id: 'net', name: 'Fishing Net', haw: 'Muku', targets: ['canoe', 'fishpond'],
+    desc: 'Better nets — canoe & fishpond workers land more ʻai.',
+    tiers: [
+      { name: 'Improved',  mult: 1.3, cost: 1500 },
+      { name: 'Woven',     mult: 1.6, cost: 12000 },
+      { name: 'Keen',      mult: 2.0, cost: 90000 },
+      { name: 'Legendary', mult: 2.6, cost: 600000 },
+    ] },
+  { id: 'hoe', name: 'Hoe', haw: 'ʻOʻō', targets: ['taro', 'farm'],
+    desc: 'Tills the soil — taro & farm workers grow more ʻai.',
+    tiers: [
+      { name: 'Sharpened', mult: 1.3, cost: 500 },
+      { name: 'Fine',      mult: 1.6, cost: 4000 },
+      { name: 'Keen',      mult: 2.0, cost: 30000 },
+      { name: 'Legendary', mult: 2.6, cost: 220000 },
+    ] },
+  { id: 'sickle', name: 'Sickle', haw: 'Maʻa', targets: ['village'],
+    desc: 'Harvests the village — village workers gather more ʻai.',
+    tiers: [
+      { name: 'Sharpened', mult: 1.3, cost: 5000 },
+      { name: 'Fine',      mult: 1.6, cost: 45000 },
+      { name: 'Keen',      mult: 2.0, cost: 350000 },
+      { name: 'Legendary', mult: 2.6, cost: 2400000 },
+    ] },
+];
+
 // --- upgrade tech-tree (hub + branches with dependencies) ---------------------
-// kind: 'forage' (manual clicks), 'speed' (workers collect faster),
-//       'yield' (workers give more ʻai), 'global' (everything).
-// x/y are layout coords inside the SVG viewBox (0 0 460 640); hub at center.
+// Node kinds: a TOOL node (tiered, upgrade repeatedly), 'global' blessings, the
+// repeatable 'expand', and the hub. x/y are layout coords in the SVG viewBox
+// (0 0 460 480); hub at center.
 const TREE = [
-  { id: 'hub', hub: true, name: 'ʻĀina', x: 230, y: 330 },
+  { id: 'hub', hub: true, name: 'ʻĀina', x: 230, y: 260 },
 
-  // foraging branch (hand-gathering power)
-  { id: 'knife', name: 'Sharp Knife', haw: 'Wuhu', cost: 200, parent: 'hub',
-    kind: 'forage', mult: 2, desc: 'Foraging gives 2× ʻai.', x: 120, y: 170 },
-  { id: 'oil', name: 'Coconut Oil', haw: 'Helu', cost: 25000, parent: 'knife',
-    kind: 'forage', mult: 3, desc: 'Foraging gives 3× ʻai (stacks).', x: 60, y: 80 },
-
-  // coconut palms — speed, then yield
-  { id: 'palmS', name: 'Climbing Spots', cost: 300, parent: 'hub',
-    kind: 'speed', targets: ['palm'], mult: 1.3, desc: 'Palm workers collect 30% faster.', x: 340, y: 170 },
-  { id: 'palmY', name: 'Oil Press', cost: 1500, parent: 'palmS',
-    kind: 'yield', targets: ['palm'], mult: 1.5, desc: 'Palm workers give +50% ʻai.', x: 400, y: 80 },
-
-  // taro — speed, then yield
-  { id: 'hoe', name: 'Iron Hoe', haw: 'ʻOʻō', cost: 800, parent: 'hub',
-    kind: 'speed', targets: ['taro'], mult: 1.3, desc: 'Taro workers collect 30% faster.', x: 110, y: 330 },
-  { id: 'fertile', name: 'Fertile Soil', haw: 'ʻĀina Waiwai', cost: 3000, parent: 'hoe',
-    kind: 'yield', targets: ['taro'], mult: 1.5, fx: 'bloom', desc: 'Taro workers give +50% ʻai; the island blooms.', x: 55, y: 420 },
-
-  // fishing — speed, then yield
-  { id: 'net', name: 'Fishing Net', haw: 'Muku', cost: 1500, parent: 'hub',
-    kind: 'speed', targets: ['canoe', 'fishpond'], mult: 1.3, desc: 'Canoe & fishpond workers collect 30% faster.', x: 350, y: 330 },
-  { id: 'hook', name: 'Stone Hook', cost: 6000, parent: 'net',
-    kind: 'yield', targets: ['canoe', 'fishpond'], mult: 1.5, desc: 'Canoe & fishpond workers give +50% ʻai.', x: 405, y: 420 },
-
-  // farm & village — speed, then yield
-  { id: 'sickle', name: 'Iron Sickle', cost: 8000, parent: 'hub',
-    kind: 'speed', targets: ['farm', 'village'], mult: 1.3, desc: 'Farm & village workers collect 30% faster.', x: 150, y: 480 },
-  { id: 'barn', name: 'Storehouse', cost: 30000, parent: 'sickle',
-    kind: 'yield', targets: ['farm', 'village'], mult: 1.5, desc: 'Farm & village workers give +50% ʻai.', x: 90, y: 570 },
+  // tiered tools — one branch each, hanging off the hub
+  { id: 'knife',  tool: 'knife',  parent: 'hub', desc: 'Sharpen your knife — palm workers collect more.',   x: 115, y: 140 },
+  { id: 'net',    tool: 'net',    parent: 'hub', desc: 'Improve your nets — canoe & fishpond workers land more.', x: 345, y: 140 },
+  { id: 'hoe',    tool: 'hoe',    parent: 'hub', desc: 'Till the soil — taro & farm workers grow more.',    x: 115, y: 330 },
+  { id: 'sickle', tool: 'sickle', parent: 'hub', desc: 'Sharpen the sickle — village workers gather more.', x: 345, y: 330 },
 
   // global blessings
   { id: 'chief', name: "Chief's Blessing", haw: 'Hoʻōnā', cost: 90000, parent: 'hub',
-    kind: 'global', speed: 1.25, yield: 1.25, desc: 'All workers 25% faster and +25% ʻai.', x: 310, y: 480 },
+    desc: 'All workers +25% ʻai.', x: 230, y: 400 },
   { id: 'grove', name: 'Sacred Grove', haw: 'Ulu', cost: 150000, parent: 'chief',
-    kind: 'global', yield: 1.25, fx: 'grove', desc: 'All workers +25% ʻai; a sacred grove rises.', x: 370, y: 570 },
+    fx: 'grove', desc: 'All workers +25% ʻai; a sacred grove rises.', x: 380, y: 400 },
 
   // island growth (repeatable)
   { id: 'expand', name: 'Expand Island', haw: 'Hoʻanaʻa', repeatable: true, parent: 'hub',
-    desc: 'The island grows · all workers +5% ʻai.', x: 230, y: 50 },
+    desc: 'The island grows · all workers +5% ʻai.', x: 230, y: 60 },
 ];
+// merge tool data into their tree nodes
+const toolById = {};
+for (const t of TOOLS) toolById[t.id] = t;
+for (const n of TREE) {
+  if (n.tool) {
+    const t = toolById[n.tool];
+    n.name = t.name; n.haw = t.haw; n.tiers = t.tiers; n.targets = t.targets;
+  }
+}
 
 // --- state ---------------------------------------------------------------------
 const state = {
@@ -84,7 +107,8 @@ const state = {
   clickBase: 1,
   owned: {},      // buildings placed, per type
   workers: {},    // workers hired, per type (capped by owned * workerCap)
-  upgrades: {},   // tree upgrade id -> purchased
+  upgrades: {},   // tree upgrade id -> purchased (blessings, expand)
+  tools: {},      // tiered tool id -> current tier (0 = not owned)
   islandExpands: 0,
   placements: [], // { type, x, z }
   timeOfDay: 0.30, // 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
@@ -96,43 +120,38 @@ let placingType = null;    // building id currently being placed
 let paused = false;
 let resetting = false;     // true while a reset is tearing the save down
 
-// --- derived values (computed from the purchased-upgrade set, not baked in) ---
+// --- derived values (computed from the purchased-upgrade/tool set) ------------
 const has = (id) => !!state.upgrades[id];
 function buildingById(id) { return BUILDINGS.find(b => b.id === id); }
-
-function forageMult() {
+function toolTier(id) { return state.tools[id] || 0; }
+// yield multiplier from tiered tools that target a building type
+function toolYield(id) {
   let m = 1;
-  if (has('knife')) m *= 2;
-  if (has('oil')) m *= 3;
+  for (const n of TREE) {
+    if (!n.tool || !n.targets || !n.targets.includes(id)) continue;
+    const tier = toolTier(n.tool);
+    if (tier > 0) m *= toolById[n.tool].tiers[tier - 1].mult;
+  }
   return m;
 }
-function speedOf(id) {
+// global multiplier from blessings + island expansions
+function globalMult() {
   let m = 1;
-  for (const u of TREE) if (u.kind === 'speed' && has(u.id) && u.targets && u.targets.includes(id)) m *= u.mult;
+  if (has('chief')) m *= 1.25;
+  if (has('grove')) m *= 1.25;
+  m *= Math.pow(EXPAND_BOOST, state.islandExpands); // each island expansion: +5% ʻai
   return m;
-}
-function yieldOf(id) {
-  let m = 1;
-  for (const u of TREE) if (u.kind === 'yield' && has(u.id) && u.targets && u.targets.includes(id)) m *= u.mult;
-  return m;
-}
-function globalMults() {
-  let s = 1, y = 1;
-  if (has('chief')) { s *= 1.25; y *= 1.25; }
-  if (has('grove')) y *= 1.25;
-  y *= Math.pow(EXPAND_BOOST, state.islandExpands); // each island expansion: +5% ʻai
-  return { s, y };
 }
 function assignedWorkers(id) {
   const b = buildingById(id);
   return Math.min(state.workers[id] || 0, (state.owned[id] || 0) * b.workerCap);
 }
-function clickPower() { return state.clickBase * forageMult(); }
+function clickPower() { return state.clickBase * globalMult(); }
 function cps() {
-  const g = globalMults();
+  const g = globalMult();
   let sum = 0;
-  for (const b of BUILDINGS) sum += assignedWorkers(b.id) * b.perWorker * speedOf(b.id) * yieldOf(b.id);
-  return sum * g.s * g.y;
+  for (const b of BUILDINGS) sum += assignedWorkers(b.id) * b.perWorker * toolYield(b.id);
+  return sum * g;
 }
 function buildingCost(b) { return Math.ceil(b.baseCost * Math.pow(COST_GROWTH, state.owned[b.id])); }
 function expandCost() { return Math.ceil(EXPAND_BASE * Math.pow(EXPAND_GROWTH, state.islandExpands)); }
@@ -142,9 +161,9 @@ function workerCost(id) {
 }
 function workerRate(id) { // ʻai/s one worker at this building currently makes
   const b = buildingById(id);
-  const g = globalMults();
-  return b.perWorker * speedOf(id) * yieldOf(id) * g.s * g.y;
+  return b.perWorker * toolYield(id) * globalMult();
 }
+function fmtPct(m) { return Math.round((m - 1) * 100) + '%'; }
 function fmt(n) {
   if (n < 1000) {
     const s = n < 10 ? n.toFixed(1) : Math.floor(n).toString();
@@ -165,7 +184,7 @@ function save() {
     const data = {
       food: state.food, totalFood: state.totalFood, clicks: state.clicks, clickBase: state.clickBase,
       owned: state.owned, workers: state.workers,
-      upgrades: state.upgrades, islandExpands: state.islandExpands, placements: state.placements,
+      upgrades: state.upgrades, tools: state.tools, islandExpands: state.islandExpands, placements: state.placements,
       timeOfDay: state.timeOfDay, day: state.day,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -183,6 +202,7 @@ function load() {
       if (state.workers[b.id] === undefined) state.workers[b.id] = 0;
     });
     if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = {};
+    if (!state.tools || typeof state.tools !== 'object') state.tools = {};
     if (!Array.isArray(state.placements)) state.placements = [];
     // day/night clock defaults (older saves won't have these)
     if (typeof state.timeOfDay !== 'number' || state.timeOfDay < 0 || state.timeOfDay >= 1) state.timeOfDay = 0.30;
@@ -193,6 +213,15 @@ function load() {
         if (state.islandUpgrades[id]) state.upgrades[id] = true;
       }
       delete state.islandUpgrades;
+    }
+    // v5: tiered tools replace the old one-shot speed/yield upgrades. Keep only
+    // the global blessings; drop retired node ids (players re-buy tools).
+    const keep = new Set(['chief', 'grove']);
+    for (const id of Object.keys(state.upgrades)) if (!keep.has(id)) delete state.upgrades[id];
+    // clamp tool tiers to a valid range
+    for (const t of TOOLS) {
+      const tier = state.tools[t.id] || 0;
+      state.tools[t.id] = Math.max(0, Math.min(t.tiers.length, tier));
     }
     // drop fields retired in v4
     delete state.buildMult; delete state.globalMult; delete state.clickMult;
@@ -259,6 +288,12 @@ function renderWorkers() {
 
 function nodeState(n) {
   if (n.hub) return 'hub';
+  if (n.tool) {
+    const tier = toolTier(n.tool);
+    if (tier >= n.tiers.length) return 'done';           // maxed out
+    const t = n.tiers[tier];
+    return state.food >= t.cost && !paused ? 'open' : 'short';
+  }
   if (n.repeatable) return state.food >= expandCost() && !paused ? 'open' : 'short';
   if (state.upgrades[n.id]) return 'done';
   const parentOk = !n.parent || n.parent === 'hub' || state.upgrades[n.parent];
@@ -286,6 +321,23 @@ function renderTree() {
       const t = svgEl('text', { class: 'hub-text', y: 5, 'text-anchor': 'middle' });
       t.textContent = 'ʻĀina';
       g.appendChild(t);
+    } else if (n.tool) {
+      // tiered tool node: name + next-tier cost (or MAX), with tier pips below
+      const tier = toolTier(n.tool);
+      const maxed = tier >= n.tiers.length;
+      g.appendChild(svgEl('rect', { x: -37, y: -18, width: 74, height: 36, rx: 9, class: 'node-box' + (tier > 0 ? ' owned' : '') }));
+      const name = svgEl('text', { class: 'node-name', y: -1, 'text-anchor': 'middle' });
+      name.textContent = n.name;
+      g.appendChild(name);
+      const cost = svgEl('text', { class: 'node-cost', y: 12, 'text-anchor': 'middle' });
+      cost.textContent = maxed ? '✓ MAX' : fmt(n.tiers[tier].cost) + ' ʻai';
+      g.appendChild(cost);
+      // tier pips: one dot per tier, filled = owned
+      const pipR = 2.4, gap = 6;
+      const startX = -(n.tiers.length - 1) * gap / 2;
+      for (let i = 0; i < n.tiers.length; i++) {
+        g.appendChild(svgEl('circle', { cx: startX + i * gap, cy: 26, r: pipR, class: i < tier ? 'pip-on' : 'pip-off' }));
+      }
     } else {
       g.appendChild(svgEl('rect', { x: -37, y: -18, width: 74, height: 36, rx: 9, class: 'node-box' }));
       const name = svgEl('text', { class: 'node-name', y: -1, 'text-anchor': 'middle' });
@@ -295,12 +347,55 @@ function renderTree() {
       cost.textContent = n.repeatable ? fmt(expandCost()) + ' ʻai' : (st === 'done' ? '✓ owned' : fmt(n.cost) + ' ʻai');
       g.appendChild(cost);
     }
+    // hover → richer explanation in the info panel
+    g.addEventListener('mouseenter', () => showNodeInfo(n));
+    g.addEventListener('mouseleave', () => showNodeInfo(null));
     const title = svgEl('title');
-    title.textContent = n.hub ? 'ʻĀina — your island' : `${n.name}${n.haw ? ' · ' + n.haw : ''} — ${n.desc}`;
+    title.textContent = hoverText(n);
     g.appendChild(title);
     if (st === 'open') g.addEventListener('click', () => buyTreeNode(n));
     svg.appendChild(g);
   }
+}
+
+function hoverText(n) {
+  if (n.hub) return 'ʻĀina — your island';
+  if (n.tool) {
+    const t = toolById[n.tool];
+    const tier = toolTier(n.tool);
+    if (tier === 0) return `${n.name} — ${t.desc} Next: ${t.tiers[0].name} (×${t.tiers[0].mult}).`;
+    if (tier < t.tiers.length) return `${n.name} — tier ${tier} (${t.tiers[tier - 1].name}). Next: ${t.tiers[tier].name} (×${t.tiers[tier].mult}).`;
+    return `${n.name} — maxed out (tier ${tier}, ${t.tiers[tier - 1].name}).`;
+  }
+  return `${n.name}${n.haw ? ' · ' + n.haw : ''} — ${n.desc}`;
+}
+
+function showNodeInfo(n) {
+  const el = $('nodeInfo');
+  if (!el) return;
+  if (!n) { el.innerHTML = '<span class="dim">Hover an upgrade to see what it does.</span>'; return; }
+  if (n.hub) { el.innerHTML = '<b>ʻĀina</b> — your island. Place buildings, hire workers, and expand here.'; return; }
+  let html = `<b>${n.name}${n.haw ? ' · ' + n.haw : ''}</b>`;
+  if (n.tool) {
+    const t = toolById[n.tool];
+    const targets = n.targets.map(id => buildingById(id).name).join(' & ');
+    const tier = toolTier(n.tool);
+    html += ` <span class="dim">boosts ${targets}</span><br>`;
+    if (tier === 0) {
+      html += `Not owned yet. First tier <b>${t.tiers[0].name}</b>: ${fmtPct(t.tiers[0].mult)} more ʻai for ${fmt(t.tiers[0].cost)} ʻai.`;
+    } else if (tier < t.tiers.length) {
+      const cur = t.tiers[tier - 1], nxt = t.tiers[tier];
+      html += `You're at tier ${tier} <b>${cur.name}</b> (${fmtPct(cur.mult)} ʻai). Next → <b>${nxt.name}</b>: ${fmtPct(nxt.mult)} for ${fmt(nxt.cost)} ʻai.`;
+    } else {
+      const top = t.tiers[tier - 1];
+      html += `Maxed — tier ${tier} <b>${top.name}</b> (${fmtPct(top.mult)} ʻai).`;
+    }
+  } else if (n.repeatable) {
+    html += ` ${n.desc} Costs ${fmt(expandCost())} ʻai right now.`;
+  } else {
+    html += ` ${n.desc}${state.upgrades[n.id] ? ' <span class="dim">(owned)</span>' : ''}`;
+  }
+  el.innerHTML = html;
 }
 
 function dayPhase(t) {
@@ -368,6 +463,7 @@ function hireWorker(id) {
   if (state.food < cost) return;
   state.food -= cost;
   state.workers[id] = (state.workers[id] || 0) + 1;
+  scene.syncWorkers(state.workers);            // a new worker figure appears
   renderHUD(); renderShop(); renderWorkers(); renderTree();
   save();
 }
@@ -389,6 +485,7 @@ function onPlaced(type, pos) {
   state.owned[type]++;
   state.placements.push({ type, x: pos.x, z: pos.z });
   placingType = null;
+  scene.syncWorkers(state.workers);
   renderHUD(); renderShop(); renderWorkers(); renderTree(); renderPlacementHint();
   save();
 }
@@ -398,17 +495,30 @@ function onCancelPlacement() {
   renderPlacementHint(); renderShop();
 }
 
+function buyToolTier(n) {
+  if (paused) return;
+  const t = toolById[n.tool];
+  const tier = toolTier(n.tool);
+  if (tier >= t.tiers.length) return;          // already maxed
+  const next = t.tiers[tier];
+  if (state.food < next.cost) return;
+  state.food -= next.cost;
+  state.tools[n.tool] = tier + 1;
+  renderHUD(); renderShop(); renderWorkers(); renderTree(); showNodeInfo(n);
+  save();
+}
+
 function buyTreeNode(n) {
   if (paused) return;
+  if (n.tool) { buyToolTier(n); return; }
   if (n.repeatable) { doExpand(); return; }
   if (state.upgrades[n.id]) return;
   const parentOk = !n.parent || n.parent === 'hub' || state.upgrades[n.parent];
   if (!parentOk || state.food < n.cost) return;
   state.food -= n.cost;
   state.upgrades[n.id] = true;
-  if (n.fx === 'bloom') scene.bloomFlowers();
   if (n.fx === 'grove') scene.addGrove();
-  renderHUD(); renderShop(); renderWorkers(); renderTree();
+  renderHUD(); renderShop(); renderWorkers(); renderTree(); showNodeInfo(n);
   save();
 }
 
@@ -423,8 +533,9 @@ function doExpand() {
   save();
 }
 
-// --- menu (pause / reset) ------------------------------------------------------
+// --- menu (pause / reset / upgrade tree) --------------------------------------
 function toggleMenu() { $('menuOverlay').classList.toggle('show'); }
+function closeMenu() { $('menuOverlay').classList.remove('show'); }
 function togglePause() {
   paused = !paused;
   $('pauseBtn').textContent = paused ? '▶ Resume' : '⏸ Pause';
@@ -459,11 +570,14 @@ for (const b of BUILDINGS) {
   for (let i = 0; i < extra; i++) scene.addBuilding(b.id, true);
 }
 for (let i = 0; i < state.islandExpands; i++) scene.growIsland(EXPAND_RADIUS);
-if (state.upgrades.fertile) scene.bloomFlowers();
 if (state.upgrades.grove) scene.addGrove();
+scene.syncWorkers(state.workers);      // place worker figures for hired workers
 scene.setTimeOfDay(state.timeOfDay);   // set the sky to the saved time before first paint
 renderHUD(); renderShop(); renderWorkers(); renderTree(); renderPlacementHint();
+showNodeInfo(null);                    // default upgrade-tooltip text
 $('menuBtn').addEventListener('click', toggleMenu);
+$('closeMenuBtn').addEventListener('click', closeMenu);
+$('menuBackdrop').addEventListener('click', closeMenu);
 $('pauseBtn').addEventListener('click', togglePause);
 $('resetBtn').addEventListener('click', resetProgress);
 window.addEventListener('beforeunload', save);
@@ -472,7 +586,6 @@ window.addEventListener('pagehide', save);
 // --- main loop -------------------------------------------------------------------
 let last = performance.now();
 let acc = 0;
-const burstAcc = {};               // decorative "workers collecting" pulse timers
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
@@ -482,13 +595,6 @@ function loop(now) {
     if (state.timeOfDay >= 1) { state.timeOfDay -= 1; state.day++; }
     const gain = cps() * dt;
     if (gain > 0) { state.food += gain; state.totalFood += gain; }
-    // workers visibly collect on a rhythm; speed upgrades make it faster
-    for (const b of BUILDINGS) {
-      if (assignedWorkers(b.id) <= 0) continue;
-      const interval = 2.0 / speedOf(b.id);
-      burstAcc[b.id] = (burstAcc[b.id] || 0) + dt;
-      if (burstAcc[b.id] >= interval) { burstAcc[b.id] = 0; scene.workerPulse(b.id); }
-    }
   }
   scene.setTimeOfDay(state.timeOfDay);   // repaint sky/sun/stars/lights/ocean
   acc += dt;
