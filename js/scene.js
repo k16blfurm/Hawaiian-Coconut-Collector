@@ -301,27 +301,40 @@ export function createScene(canvas, opts = {}) {
   character.userData.isCharacter = true;
   scene.add(character);
 
-  // movement state (WASD / arrows)
+  // movement state (WASD / arrows) — relative to where the camera is looking,
+  // so "forward" always means away from the camera, whatever the orbit angle.
   const keys = {};
   window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   let charBobT = 0;
   const _ct = new THREE.Vector3();
+  const _look = new THREE.Vector3();   // camera's horizontal facing
+  const _right = new THREE.Vector3();  // camera's horizontal right
+  const _move = new THREE.Vector3();
+  const WORLD_UP = new THREE.Vector3(0, 1, 0);
   function updateCharacter(dt) {
-    let dx = 0, dz = 0;
-    if (keys['w'] || keys['arrowup']) dz -= 1;
-    if (keys['s'] || keys['arrowdown']) dz += 1;
-    if (keys['a'] || keys['arrowleft']) dx -= 1;
-    if (keys['d'] || keys['arrowright']) dx += 1;
-    if (dx !== 0 || dz !== 0) {
-      const len = Math.hypot(dx, dz); dx /= len; dz /= len;
+    // forward = camera -> orbit target, flattened to the ground plane
+    _look.subVectors(orbit.target, camera.position);
+    _look.y = 0;
+    if (_look.lengthSq() < 1e-6) _look.set(-Math.sin(orbit.theta), 0, -Math.cos(orbit.theta));
+    _look.normalize();
+    _right.crossVectors(_look, WORLD_UP).normalize();
+
+    _move.set(0, 0, 0);
+    if (keys['w'] || keys['arrowup']) _move.add(_look);          // forward (into the screen)
+    if (keys['s'] || keys['arrowdown']) _move.sub(_look);        // back (toward the camera)
+    if (keys['d'] || keys['arrowright']) _move.add(_right);      // strafe right
+    if (keys['a'] || keys['arrowleft']) _move.sub(_right);       // strafe left
+
+    if (_move.lengthSq() > 1e-6) {
+      _move.normalize();
       const speed = 5.5 * dt;
-      let nx = character.position.x + dx * speed;
-      let nz = character.position.z + dz * speed;
+      let nx = character.position.x + _move.x * speed;
+      let nz = character.position.z + _move.z * speed;
       const d = Math.hypot(nx, nz), maxR = islandRadius - 1.5;
       if (d > maxR) { nx *= maxR / d; nz *= maxR / d; }
       character.position.x = nx; character.position.z = nz;
-      character.rotation.y = Math.atan2(dx, dz);
+      character.rotation.y = Math.atan2(_move.x, _move.z);
       charBobT += dt * 9;
       character.position.y = Math.abs(Math.sin(charBobT)) * 0.10;
     } else {
@@ -346,6 +359,13 @@ export function createScene(canvas, opts = {}) {
       m.userData.life = 0.9 + Math.random() * 0.4;
       scene.add(m); particles.push(m);
     }
+  }
+  // a worker "collecting" pulse: sparkle at a random placed building of a type
+  function workerPulse(type) {
+    const groups = buildingGroups.filter(g => g.userData.type === type);
+    if (!groups.length) return;
+    const g = groups[Math.floor(Math.random() * groups.length)];
+    burst(g.position.clone().add(new THREE.Vector3(0, 1.2, 0)), 8);
   }
 
   // --- building prop builders (return a group at origin) ----------------------
@@ -632,6 +652,7 @@ export function createScene(canvas, opts = {}) {
     addBuilding, addBuildingAt,
     startPlacement, cancelPlacement, confirmPlacement,
     growIsland, bloomFlowers, addGrove,
+    workerPulse,
     getIslandRadius: () => islandRadius,
   };
 }

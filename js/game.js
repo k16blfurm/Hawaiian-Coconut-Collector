@@ -1,83 +1,146 @@
 import { createScene } from './scene.js';
 
 // ---------------------------------------------------------------------------
-// Hawaiian Clicker — game logic (v3)
-// You are a character on the island. Click your character to forage ʻai, place
-// buildings, and click them to collect. Upgrades live in a tech TREE (hub +
-// branches with dependencies). Pause / reset via the menu. Progress saves.
+// Hawaiian Clicker — game logic (v4)
+// You are a character on the island. Click your character to forage ʻai by
+// hand. Buildings are work sites: you HIRE WORKERS for them (each building
+// holds a limited number), and those workers are the automation that collects
+// ʻai over time. Upgrades live in a tech TREE and boost a specific resource's
+// worker SPEED (collect faster) or YIELD (more ʻai per trip). Pause / reset
+// via the menu. Progress saves.
 // ---------------------------------------------------------------------------
 
 const SAVE_KEY = 'hawaiian-c…e-v1';
 
-// --- buildings -------------------------------------------------------------
+// --- buildings (work sites) ---------------------------------------------------
+// baseCost      : ʻai to place one more
+// workerCap     : how many workers a single building of this type can hold
+// perWorker     : base ʻai / second each assigned worker collects
+// workerBaseCost: ʻai to hire the first worker of this type (scales per hire)
 const BUILDINGS = [
-  { id: 'palm',     name: 'Coconut Palm',  haw: 'Niu',       baseCost: 15,     cps: 0.3 },
-  { id: 'taro',     name: 'Taro Patch',    haw: 'Loʻi Kalo', baseCost: 100,    cps: 1.5 },
-  { id: 'canoe',    name: 'Fishing Canoe', haw: 'Waʻa',      baseCost: 550,    cps: 8 },
-  { id: 'fishpond', name: 'Fishpond',      haw: 'Loko Iʻa',  baseCost: 3200,   cps: 40 },
-  { id: 'farm',     name: 'Garden Farm',   haw: 'Māla ʻAi',  baseCost: 18000,  cps: 150 },
-  { id: 'village',  name: 'Village',       haw: 'Ahupuaʻa',  baseCost: 120000, cps: 600 },
+  { id: 'palm',     name: 'Coconut Palm',  haw: 'Niu',       baseCost: 15,     workerCap: 2, perWorker: 0.5, workerBaseCost: 20 },
+  { id: 'taro',     name: 'Taro Patch',    haw: 'Loʻi Kalo', baseCost: 100,    workerCap: 3, perWorker: 1.2, workerBaseCost: 120 },
+  { id: 'canoe',    name: 'Fishing Canoe', haw: 'Waʻa',      baseCost: 550,    workerCap: 2, perWorker: 6,   workerBaseCost: 600 },
+  { id: 'fishpond', name: 'Fishpond',      haw: 'Loko Iʻa',  baseCost: 3200,   workerCap: 4, perWorker: 18,  workerBaseCost: 3000 },
+  { id: 'farm',     name: 'Garden Farm',   haw: 'Māla ʻAi',  baseCost: 18000,  workerCap: 3, perWorker: 70,  workerBaseCost: 15000 },
+  { id: 'village',  name: 'Village',       haw: 'Ahupuaʻa',  baseCost: 120000, workerCap: 5, perWorker: 260, workerBaseCost: 100000 },
 ];
 const COST_GROWTH = 1.15;
+const WORKER_GROWTH = 1.4;
 const EXPAND_BASE = 600, EXPAND_GROWTH = 1.7, EXPAND_RADIUS = 4, EXPAND_BOOST = 1.05;
 
-// --- upgrade tech-tree (hub + branches with dependencies) -------------------
-// x/y are layout coords inside the SVG viewBox (0 0 460 400); hub at center.
+// --- upgrade tech-tree (hub + branches with dependencies) ---------------------
+// kind: 'forage' (manual clicks), 'speed' (workers collect faster),
+//       'yield' (workers give more ʻai), 'global' (everything).
+// x/y are layout coords inside the SVG viewBox (0 0 460 640); hub at center.
 const TREE = [
-  { id: 'hub', hub: true, name: 'ʻĀina', x: 230, y: 200 },
+  { id: 'hub', hub: true, name: 'ʻĀina', x: 230, y: 330 },
 
-  // gathering branch (foraging power)
+  // foraging branch (hand-gathering power)
   { id: 'knife', name: 'Sharp Knife', haw: 'Wuhu', cost: 200, parent: 'hub',
-    desc: 'Foraging gives 2× food.', apply: (s) => { s.clickMult *= 2; }, x: 120, y: 100 },
+    kind: 'forage', mult: 2, desc: 'Foraging gives 2× ʻai.', x: 120, y: 170 },
   { id: 'oil', name: 'Coconut Oil', haw: 'Helu', cost: 25000, parent: 'knife',
-    desc: 'Foraging gives 3× food.', apply: (s) => { s.clickMult *= 3; }, x: 55, y: 45 },
+    kind: 'forage', mult: 3, desc: 'Foraging gives 3× ʻai (stacks).', x: 60, y: 80 },
 
-  // fishing branch
-  { id: 'net', name: 'Fishing Net', haw: 'Muku', cost: 1200, parent: 'hub',
-    desc: 'Canoes & fishponds +50%.', apply: (s) => { s.buildMult.canoe *= 1.5; s.buildMult.fishpond *= 1.5; }, x: 345, y: 100 },
+  // coconut palms — speed, then yield
+  { id: 'palmS', name: 'Climbing Spots', cost: 300, parent: 'hub',
+    kind: 'speed', targets: ['palm'], mult: 1.3, desc: 'Palm workers collect 30% faster.', x: 340, y: 170 },
+  { id: 'palmY', name: 'Oil Press', cost: 1500, parent: 'palmS',
+    kind: 'yield', targets: ['palm'], mult: 1.5, desc: 'Palm workers give +50% ʻai.', x: 400, y: 80 },
 
-  // farming branch
-  { id: 'hoe', name: 'Iron Hoe', haw: 'ʻOʻō noho', cost: 6000, parent: 'hub',
-    desc: 'Taro & farms +50%.', apply: (s) => { s.buildMult.taro *= 1.5; s.buildMult.farm *= 1.5; }, x: 345, y: 300 },
-  { id: 'fertile', name: 'Fertile Soil', haw: 'ʻĀina Waiwai', cost: 2500, parent: 'hoe',
-    desc: 'All production +30%; the island blooms.', apply: (s) => { s.globalMult *= 1.3; }, fx: 'bloom', x: 410, y: 355 },
+  // taro — speed, then yield
+  { id: 'hoe', name: 'Iron Hoe', haw: 'ʻOʻō', cost: 800, parent: 'hub',
+    kind: 'speed', targets: ['taro'], mult: 1.3, desc: 'Taro workers collect 30% faster.', x: 110, y: 330 },
+  { id: 'fertile', name: 'Fertile Soil', haw: 'ʻĀina Waiwai', cost: 3000, parent: 'hoe',
+    kind: 'yield', targets: ['taro'], mult: 1.5, fx: 'bloom', desc: 'Taro workers give +50% ʻai; the island blooms.', x: 55, y: 420 },
 
-  // water / island branch
-  { id: 'irrigate', name: 'Irrigation', haw: 'Wai', cost: 9000, parent: 'hub',
-    desc: 'Foraging gives +50% food.', apply: (s) => { s.clickMult *= 1.5; }, x: 120, y: 300 },
-  { id: 'grove', name: 'Sacred Grove', haw: 'Ulu', cost: 30000, parent: 'irrigate',
-    desc: 'All production +25%; a grove rises.', apply: (s) => { s.globalMult *= 1.25; }, fx: 'grove', x: 55, y: 355 },
+  // fishing — speed, then yield
+  { id: 'net', name: 'Fishing Net', haw: 'Muku', cost: 1500, parent: 'hub',
+    kind: 'speed', targets: ['canoe', 'fishpond'], mult: 1.3, desc: 'Canoe & fishpond workers collect 30% faster.', x: 350, y: 330 },
+  { id: 'hook', name: 'Stone Hook', cost: 6000, parent: 'net',
+    kind: 'yield', targets: ['canoe', 'fishpond'], mult: 1.5, desc: 'Canoe & fishpond workers give +50% ʻai.', x: 405, y: 420 },
 
-  // late-game blessing
+  // farm & village — speed, then yield
+  { id: 'sickle', name: 'Iron Sickle', cost: 8000, parent: 'hub',
+    kind: 'speed', targets: ['farm', 'village'], mult: 1.3, desc: 'Farm & village workers collect 30% faster.', x: 150, y: 480 },
+  { id: 'barn', name: 'Storehouse', cost: 30000, parent: 'sickle',
+    kind: 'yield', targets: ['farm', 'village'], mult: 1.5, desc: 'Farm & village workers give +50% ʻai.', x: 90, y: 570 },
+
+  // global blessings
   { id: 'chief', name: "Chief's Blessing", haw: 'Hoʻōnā', cost: 90000, parent: 'hub',
-    desc: 'All production +25%.', apply: (s) => { s.globalMult *= 1.25; }, x: 230, y: 345 },
+    kind: 'global', speed: 1.25, yield: 1.25, desc: 'All workers 25% faster and +25% ʻai.', x: 310, y: 480 },
+  { id: 'grove', name: 'Sacred Grove', haw: 'Ulu', cost: 150000, parent: 'chief',
+    kind: 'global', yield: 1.25, fx: 'grove', desc: 'All workers +25% ʻai; a sacred grove rises.', x: 370, y: 570 },
 
   // island growth (repeatable)
   { id: 'expand', name: 'Expand Island', haw: 'Hoʻanaʻa', repeatable: true, parent: 'hub',
-    desc: 'The island grows · all production +5%.', x: 230, y: 55 },
+    desc: 'The island grows · all workers +5% ʻai.', x: 230, y: 50 },
 ];
 
-// --- state -------------------------------------------------------------------
+// --- state ---------------------------------------------------------------------
 const state = {
   food: 0, totalFood: 0, clicks: 0,
-  clickBase: 1, clickMult: 1, globalMult: 1,
-  owned: {}, buildMult: {},
-  upgrades: {},            // tree upgrade id -> purchased
+  clickBase: 1,
+  owned: {},      // buildings placed, per type
+  workers: {},    // workers hired, per type (capped by owned * workerCap)
+  upgrades: {},   // tree upgrade id -> purchased
   islandExpands: 0,
-  placements: [],          // { type, x, z }
+  placements: [], // { type, x, z }
 };
-BUILDINGS.forEach(b => { state.owned[b.id] = 0; state.buildMult[b.id] = 1; });
+BUILDINGS.forEach(b => { state.owned[b.id] = 0; state.workers[b.id] = 0; });
 
 let placingType = null;    // building id currently being placed
 let paused = false;
+let resetting = false;     // true while a reset is tearing the save down
 
+// --- derived values (computed from the purchased-upgrade set, not baked in) ---
+const has = (id) => !!state.upgrades[id];
+function buildingById(id) { return BUILDINGS.find(b => b.id === id); }
+
+function forageMult() {
+  let m = 1;
+  if (has('knife')) m *= 2;
+  if (has('oil')) m *= 3;
+  return m;
+}
+function speedOf(id) {
+  let m = 1;
+  for (const u of TREE) if (u.kind === 'speed' && has(u.id) && u.targets && u.targets.includes(id)) m *= u.mult;
+  return m;
+}
+function yieldOf(id) {
+  let m = 1;
+  for (const u of TREE) if (u.kind === 'yield' && has(u.id) && u.targets && u.targets.includes(id)) m *= u.mult;
+  return m;
+}
+function globalMults() {
+  let s = 1, y = 1;
+  if (has('chief')) { s *= 1.25; y *= 1.25; }
+  if (has('grove')) y *= 1.25;
+  y *= Math.pow(EXPAND_BOOST, state.islandExpands); // each island expansion: +5% ʻai
+  return { s, y };
+}
+function assignedWorkers(id) {
+  const b = buildingById(id);
+  return Math.min(state.workers[id] || 0, (state.owned[id] || 0) * b.workerCap);
+}
+function clickPower() { return state.clickBase * forageMult(); }
+function cps() {
+  const g = globalMults();
+  let sum = 0;
+  for (const b of BUILDINGS) sum += assignedWorkers(b.id) * b.perWorker * speedOf(b.id) * yieldOf(b.id);
+  return sum * g.s * g.y;
+}
 function buildingCost(b) { return Math.ceil(b.baseCost * Math.pow(COST_GROWTH, state.owned[b.id])); }
 function expandCost() { return Math.ceil(EXPAND_BASE * Math.pow(EXPAND_GROWTH, state.islandExpands)); }
-function clickPower() { return state.clickBase * state.clickMult; }
-function cps() {
-  let sum = 0;
-  for (const b of BUILDINGS) sum += b.cps * state.owned[b.id] * state.buildMult[b.id];
-  return sum * state.globalMult;
+function workerCost(id) {
+  const b = buildingById(id);
+  return Math.ceil(b.workerBaseCost * Math.pow(WORKER_GROWTH, state.workers[id] || 0));
+}
+function workerRate(id) { // ʻai/s one worker at this building currently makes
+  const b = buildingById(id);
+  const g = globalMults();
+  return b.perWorker * speedOf(id) * yieldOf(id) * g.s * g.y;
 }
 function fmt(n) {
   if (n < 1000) {
@@ -92,13 +155,13 @@ function fmt(n) {
   return s + units[u];
 }
 
-// --- save / load -------------------------------------------------------------
+// --- save / load ---------------------------------------------------------------
 function save() {
+  if (resetting) return;   // don't re-write the save we just cleared on reset
   try {
     const data = {
-      food: state.food, totalFood: state.totalFood, clicks: state.clicks,
-      clickMult: state.clickMult, globalMult: state.globalMult,
-      owned: state.owned, buildMult: state.buildMult,
+      food: state.food, totalFood: state.totalFood, clicks: state.clicks, clickBase: state.clickBase,
+      owned: state.owned, workers: state.workers,
       upgrades: state.upgrades, islandExpands: state.islandExpands, placements: state.placements,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
@@ -110,18 +173,26 @@ function load() {
     if (!raw) return;
     const data = JSON.parse(raw);
     Object.assign(state, data);
+    // fill defaults for any building an older save didn't know about
+    BUILDINGS.forEach(b => {
+      if (state.owned[b.id] === undefined) state.owned[b.id] = 0;
+      if (state.workers[b.id] === undefined) state.workers[b.id] = 0;
+    });
+    if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = {};
     if (!Array.isArray(state.placements)) state.placements = [];
     // migrate legacy islandUpgrades into the unified upgrades map
     if (state.islandUpgrades) {
-      for (const id of ['fertile', 'irrigate', 'grove']) {
+      for (const id of ['fertile', 'grove', 'chief', 'net', 'hoe', 'knife', 'oil']) {
         if (state.islandUpgrades[id]) state.upgrades[id] = true;
       }
       delete state.islandUpgrades;
     }
+    // drop fields retired in v4
+    delete state.buildMult; delete state.globalMult; delete state.clickMult;
   } catch (e) { /* fresh start */ }
 }
 
-// --- UI ----------------------------------------------------------------------
+// --- UI ------------------------------------------------------------------------
 const $ = (id) => document.getElementById(id);
 const SVG_NS = 'http://www.w3.org/2000/svg';
 function svgEl(name, attrs) {
@@ -138,12 +209,44 @@ function renderShop() {
     const row = document.createElement('button');
     row.className = 'shop-row' + (placingType === b.id ? ' placing' : '');
     row.disabled = (state.food < cost && placingType !== b.id) || paused;
+    const owned = state.owned[b.id] || 0;
     row.innerHTML = `
       <span class="row-name">${b.name} <em>${b.haw}</em></span>
-      <span class="row-meta">${state.owned[b.id]} placed · +${fmt(b.cps * state.buildMult[b.id] * state.globalMult)}/s</span>
+      <span class="row-meta">${owned} placed${owned ? ' · hire workers below' : ''}</span>
       <span class="row-cost">${fmt(cost)} ʻai</span>`;
     row.addEventListener('click', () => startPlacementFor(b));
     shop.appendChild(row);
+  }
+}
+
+function renderWorkers() {
+  const el = $('workersShop');
+  el.innerHTML = '';
+  let anyOwned = false;
+  for (const b of BUILDINGS) {
+    const owned = state.owned[b.id] || 0;
+    if (owned <= 0) continue;
+    anyOwned = true;
+    const cap = owned * b.workerCap;
+    const hired = state.workers[b.id] || 0;
+    const atCap = hired >= cap;
+    const row = document.createElement('button');
+    row.className = 'shop-row';
+    const cost = workerCost(b.id);
+    row.disabled = atCap || state.food < cost || paused;
+    row.innerHTML = `
+      <span class="row-name">${b.name} workers <em>${hired}/${cap}</em></span>
+      <span class="row-meta">${atCap ? 'all hired' : '+' + fmt(workerRate(b.id)) + '/s each'}</span>
+      <span class="row-cost">${atCap ? '—' : fmt(cost) + ' ʻai'}</span>`;
+    if (!atCap) row.addEventListener('click', () => hireWorker(b.id));
+    el.appendChild(row);
+  }
+  if (!anyOwned) {
+    const d = document.createElement('div');
+    d.className = 'row-meta';
+    d.style.padding = '4px 2px';
+    d.textContent = 'Place a building first, then hire workers for it.';
+    el.appendChild(d);
   }
 }
 
@@ -203,7 +306,7 @@ function renderHUD() {
 function renderPlacementHint() {
   const hint = $('placeHint');
   if (placingType) {
-    const b = BUILDINGS.find(x => x.id === placingType);
+    const b = buildingById(placingType);
     hint.style.display = 'block';
     hint.textContent = `Placing ${b.name} — click the island to drop it · right-click or Esc to cancel`;
   } else {
@@ -221,23 +324,37 @@ function floatText(text, x, y) {
   setTimeout(() => el.remove(), 900);
 }
 
-// --- actions -----------------------------------------------------------------
+// --- actions -------------------------------------------------------------------
 function doClick(x, y) {                 // forage: click your character
   if (paused) return;
   const gain = clickPower();
   state.food += gain; state.totalFood += gain; state.clicks++;
   floatText('+' + fmt(gain), x, y);
-  renderHUD(); renderShop(); renderTree();
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
 }
 
-function collectFromBuilding(type, x, y) { // click a placed building to collect
+function collectFromBuilding(type, x, y) { // click a placed building to hand-harvest
   if (paused) return;
-  const b = BUILDINGS.find(b => b.id === type);
+  const b = buildingById(type);
   if (!b) return;
-  const gain = Math.max(1, Math.round(b.cps * state.buildMult[b.id] * 2));
+  const gain = Math.max(1, Math.round(workerRate(type) * 3)); // ~3s of its workers' output
   state.food += gain; state.totalFood += gain; state.clicks++;
   floatText('+' + fmt(gain), x, y);
-  renderHUD(); renderShop(); renderTree();
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
+}
+
+function hireWorker(id) {
+  if (paused) return;
+  const b = buildingById(id);
+  if (!b) return;
+  const cap = (state.owned[id] || 0) * b.workerCap;
+  if ((state.workers[id] || 0) >= cap) return;
+  const cost = workerCost(id);
+  if (state.food < cost) return;
+  state.food -= cost;
+  state.workers[id] = (state.workers[id] || 0) + 1;
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
+  save();
 }
 
 function startPlacementFor(b) {
@@ -250,14 +367,14 @@ function startPlacementFor(b) {
 }
 
 function onPlaced(type, pos) {
-  const b = BUILDINGS.find(x => x.id === type);
+  const b = buildingById(type);
   const cost = buildingCost(b);
   if (state.food < cost) { placingType = null; renderPlacementHint(); return; }
   state.food -= cost;
   state.owned[type]++;
   state.placements.push({ type, x: pos.x, z: pos.z });
   placingType = null;
-  renderHUD(); renderShop(); renderTree(); renderPlacementHint();
+  renderHUD(); renderShop(); renderWorkers(); renderTree(); renderPlacementHint();
   save();
 }
 
@@ -274,10 +391,9 @@ function buyTreeNode(n) {
   if (!parentOk || state.food < n.cost) return;
   state.food -= n.cost;
   state.upgrades[n.id] = true;
-  n.apply(state);
   if (n.fx === 'bloom') scene.bloomFlowers();
   if (n.fx === 'grove') scene.addGrove();
-  renderHUD(); renderShop(); renderTree();
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
   save();
 }
 
@@ -288,27 +404,27 @@ function doExpand() {
   state.food -= cost;
   state.islandExpands++;
   scene.growIsland(EXPAND_RADIUS);
-  state.globalMult *= EXPAND_BOOST;
-  renderHUD(); renderShop(); renderTree();
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
   save();
 }
 
-// --- menu (pause / reset) ----------------------------------------------------
+// --- menu (pause / reset) ------------------------------------------------------
 function toggleMenu() { $('menuOverlay').classList.toggle('show'); }
 function togglePause() {
   paused = !paused;
   $('pauseBtn').textContent = paused ? '▶ Resume' : '⏸ Pause';
   $('pausedBanner').style.display = paused ? 'block' : 'none';
   $('menuOverlay').classList.remove('show');
-  renderShop(); renderTree();
+  renderShop(); renderWorkers(); renderTree();
 }
 function resetProgress() {
   if (!confirm('Reset all progress? This cannot be undone.')) return;
+  resetting = true;
   try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
   location.reload();
 }
 
-// --- boot --------------------------------------------------------------------
+// --- boot ----------------------------------------------------------------------
 const scene = createScene(document.getElementById('scene'), {
   onHarvestClick: doClick,
   onBuildingClick: collectFromBuilding,
@@ -330,27 +446,35 @@ for (const b of BUILDINGS) {
 for (let i = 0; i < state.islandExpands; i++) scene.growIsland(EXPAND_RADIUS);
 if (state.upgrades.fertile) scene.bloomFlowers();
 if (state.upgrades.grove) scene.addGrove();
-renderHUD(); renderShop(); renderTree(); renderPlacementHint();
+renderHUD(); renderShop(); renderWorkers(); renderTree(); renderPlacementHint();
 $('menuBtn').addEventListener('click', toggleMenu);
 $('pauseBtn').addEventListener('click', togglePause);
 $('resetBtn').addEventListener('click', resetProgress);
 window.addEventListener('beforeunload', save);
 window.addEventListener('pagehide', save);
 
-// --- main loop -----------------------------------------------------------------
+// --- main loop -------------------------------------------------------------------
 let last = performance.now();
 let acc = 0;
+const burstAcc = {};               // decorative "workers collecting" pulse timers
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!paused) {
     const gain = cps() * dt;
     if (gain > 0) { state.food += gain; state.totalFood += gain; }
+    // workers visibly collect on a rhythm; speed upgrades make it faster
+    for (const b of BUILDINGS) {
+      if (assignedWorkers(b.id) <= 0) continue;
+      const interval = 2.0 / speedOf(b.id);
+      burstAcc[b.id] = (burstAcc[b.id] || 0) + dt;
+      if (burstAcc[b.id] >= interval) { burstAcc[b.id] = 0; scene.workerPulse(b.id); }
+    }
   }
   acc += dt;
   if (acc > 0.5) {
     acc = 0;
-    renderHUD(); renderShop(); renderTree();
+    renderHUD(); renderShop(); renderWorkers(); renderTree();
     save();
   }
   scene.render(dt);
