@@ -13,6 +13,7 @@ html, body {
   color: var(--ink);
   user-select: none; -webkit-user-select: none;
   -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;   /* kills double-tap page zoom on phones */
 }
 
 #scene {
@@ -122,27 +123,27 @@ html, body {
   100% { opacity: 0; transform: translate(-50%, -120%) scale(1.2); }
 }
 
-/* --- upgrade tech-tree (SVG) --- */
-#tree { width: 100%; height: auto; display: block; margin: 4px 0 8px; }
-#tree .edge { stroke: #cbb9a2; stroke-width: 2; }
-#tree .edge-lit { stroke: #2a8f7a; stroke-width: 2.5; }
-#tree .tnode-open { cursor: pointer; }
-#tree .hub-circle { fill: #ffcf7a; stroke: #d9a441; stroke-width: 2; }
-#tree .hub-text { fill: #5a3a1a; font-size: 13px; font-weight: 700; }
-#tree .node-box { fill: #fffdf6; stroke: #d9c9a8; stroke-width: 1.5; }
-#tree .node-name { fill: #1e2a2a; font-size: 11px; font-weight: 600; }
-#tree .node-cost { fill: #0b3a4a; font-size: 10px; font-weight: 700; }
-#tree .tnode-done .node-box { fill: #d9f5e6; stroke: #2a8f7a; }
-#tree .tnode-done .node-cost { fill: #1f7a5a; }
-#tree .tnode-open .node-box { stroke: #ff9d2e; }
-#tree .tnode-open:hover .node-box { stroke-width: 2.5; }
-#tree .tnode-short .node-box { fill: #f2ece0; stroke: #d9c9a8; opacity: 0.7; }
-#tree .tnode-short .node-name, #tree .tnode-short .node-cost { fill: #8a8a84; }
-#tree .tnode-locked .node-box { fill: #e8e4da; stroke: #c9c0b0; opacity: 0.55; }
-#tree .tnode-locked .node-name, #tree .tnode-locked .node-cost { fill: #9a9a94; }
+/* --- upgrade tech-tree (SVG) — shared by #tree and #defenseTree --- */
+.tech-tree { width: 100%; height: auto; display: block; margin: 4px 0 8px; }
+.tech-tree .edge { stroke: #cbb9a2; stroke-width: 2; }
+.tech-tree .edge-lit { stroke: #2a8f7a; stroke-width: 2.5; }
+.tech-tree .tnode-open { cursor: pointer; }
+.tech-tree .hub-circle { fill: #ffcf7a; stroke: #d9a441; stroke-width: 2; }
+.tech-tree .hub-text { fill: #5a3a1a; font-size: 13px; font-weight: 700; }
+.tech-tree .node-box { fill: #fffdf6; stroke: #d9c9a8; stroke-width: 1.5; }
+.tech-tree .node-name { fill: #1e2a2a; font-size: 11px; font-weight: 600; }
+.tech-tree .node-cost { fill: #0b3a4a; font-size: 10px; font-weight: 700; }
+.tech-tree .tnode-done .node-box { fill: #d9f5e6; stroke: #2a8f7a; }
+.tech-tree .tnode-done .node-cost { fill: #1f7a5a; }
+.tech-tree .tnode-open .node-box { stroke: #ff9d2e; }
+.tech-tree .tnode-open:hover .node-box { stroke-width: 2.5; }
+.tech-tree .tnode-short .node-box { fill: #f2ece0; stroke: #d9c9a8; opacity: 0.7; }
+.tech-tree .tnode-short .node-name, .tech-tree .tnode-short .node-cost { fill: #8a8a84; }
+.tech-tree .tnode-locked .node-box { fill: #e8e4da; stroke: #c9c0b0; opacity: 0.55; }
+.tech-tree .tnode-locked .node-name, .tech-tree .tnode-locked .node-cost { fill: #9a9a94; }
 /* tier pips on tool nodes */
-#tree .pip-on { fill: #2a8f7a; stroke: #1f7a5a; stroke-width: 0.5; }
-#tree .pip-off { fill: #efe6d6; stroke: #d9c9a8; stroke-width: 0.5; }
+.tech-tree .pip-on { fill: #2a8f7a; stroke: #1f7a5a; stroke-width: 0.5; }
+.tech-tree .pip-off { fill: #efe6d6; stroke: #d9c9a8; stroke-width: 0.5; }
 .menu-modal svg { width: 100%; height: auto; display: block; margin: 4px 0 8px; }
 
 /* --- menu (pause / reset / upgrade tree) --- */
@@ -204,6 +205,28 @@ html, body {
 }
 #prayBtn:hover { background: rgba(80,32,80,0.95); }
 
+/* --- fullscreen toggle (top-right, beside the menu button) --- */
+#fsBtn {
+  position: fixed; top: 14px; right: 110px; z-index: 60;
+  background: rgba(16,42,42,0.85); color: #fff;
+  border: 1px solid rgba(255,224,138,0.4);
+  padding: 8px 12px; border-radius: 10px; font: inherit; font-size: 16px; font-weight: 600;
+  cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+}
+#fsBtn:hover { background: rgba(30,60,60,0.95); }
+
+/* --- shop toggle (mobile: hide the purchase panel so it stops covering the island) --- */
+body.panel-hidden #panel { display: none; }
+#shopToggle { display: none; }
+body.touch #shopToggle {
+  display: block; position: fixed; bottom: 64px; left: 16px; z-index: 60;
+  background: rgba(16,42,42,0.85); color: #ffe08a;
+  border: 1px solid rgba(255,224,138,0.4);
+  padding: 10px 14px; border-radius: 10px; font: inherit; font-size: 14px; font-weight: 600;
+  cursor: pointer; box-shadow: 0 4px 16px rgba(0,0,0,0.3);
+  touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;
+}
+
 /* --- touch controls (shown on touch devices) --- */
 #touchControls { display: none; }
 body.touch #touchControls { display: block; }
@@ -240,8 +263,8 @@ body.touch #touchControls { display: block; }
 .broke-card { border-color: rgba(255,110,110,0.55); }
 .broke-card h1 { color: #a03030; }
 
-/* --- mobile layout (small screens) --- */
-@media (max-width: 768px) {
+/* --- mobile layout (small screens AND landscape phones, which are short) --- */
+@media (max-width: 768px), (max-height: 560px) {
   #title { padding: 10px 14px; }
   #title h1 { font-size: 16px; }
   #food { font-size: 30px; }

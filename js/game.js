@@ -919,6 +919,17 @@ document.querySelectorAll('.menu-tab').forEach(t => t.addEventListener('click', 
 $('pauseBtn').addEventListener('click', togglePause);
 $('resetBtn').addEventListener('click', resetProgress);
 $('prayBtn').addEventListener('click', prayToGods);
+// fullscreen toggle (desktop + mobile)
+$('fsBtn').addEventListener('click', () => {
+  if (document.fullscreenElement) { document.exitFullscreen(); return; }
+  const el = document.documentElement;
+  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
+  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+});
+// shop toggle: on touch devices hide the purchase panel so it stops covering the island
+$('shopToggle').addEventListener('click', () => {
+  document.body.classList.toggle('panel-hidden');
+});
 $('victoryCloseBtn').addEventListener('click', dismissVictory);
 $('riseAgainBtn').addEventListener('click', riseAgain);
 

@@ -37,6 +37,8 @@
 
   <div id="placeHint"></div>
   <button id="menuBtn">☰ Menu</button>
+  <button id="fsBtn" title="Toggle fullscreen">⛶</button>
+  <button id="shopToggle" title="Show / hide the shop panel">🛒 Shop</button>
   <button id="prayBtn" title="Offer ʻai to the gods for a blessing or a payout">🎲 Pray</button>
   <div id="touchControls">
     <div id="dpad">
@@ -65,11 +67,11 @@
       </div>
       <div class="menu-pane active" id="pane-upgrades">
         <p class="pane-tag">tap a node to buy · hover to learn</p>
-        <svg id="tree" viewBox="65 30 365 610" aria-label="upgrade tree"></svg>
+        <svg id="tree" class="tech-tree" viewBox="65 30 365 610" aria-label="upgrade tree"></svg>
       </div>
       <div class="menu-pane" id="pane-defenders">
         <p class="pane-tag">protect the island from raiders</p>
-        <svg id="defenseTree" viewBox="65 35 330 430" aria-label="defense tree"></svg>
+        <svg id="defenseTree" class="tech-tree" viewBox="65 35 330 430" aria-label="defense tree"></svg>
       </div>
       <div class="menu-pane" id="pane-wars">
         <p class="pane-tag">spend a war ship + ʻai to capture a rival isle</p>
