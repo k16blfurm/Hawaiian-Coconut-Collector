@@ -236,13 +236,19 @@ body.touch #panel {
   transition: transform 0.25s ease;
 }
 body.panel-open #panel { transform: translateY(0); }
+/* while shopping, the Pray button would sit on top of the drawer — tuck it away */
+body.panel-open #prayBtn { display: none; }
+/* landscape phones are short: give the drawer room so purchases aren't a sliver */
+@media (max-height: 560px) {
+  body.touch #panel { max-height: 80vh; }
+}
 /* keep the stats overlay small on phones so the island stays visible */
 body.touch #title { padding: 8px 12px; }
 body.touch #title h1 { font-size: 13px; margin: 0 0 2px; }
 body.touch #food { font-size: 24px; line-height: 1.1; }
 body.touch .sub, body.touch #total { font-size: 10px; }
 /* pseudo-fullscreen fallback for browsers without element fullscreen (iOS Safari) */
-body.fs-lite #title, body.fs-lite #panel { display: none; }
+body.fs-lite #title, body.fs-lite #panel, body.fs-lite #placeHint { display: none; }
 
 /* --- touch controls (shown on touch devices) --- */
 #touchControls { display: none; }
@@ -264,7 +270,7 @@ body.touch #touchControls { display: block; }
 #btnRight { grid-column: 3; grid-row: 2; }
 #btnDown { grid-column: 2; grid-row: 3; }
 #jumpBtn {
-  position: fixed; bottom: 30px; right: 196px; z-index: 65;
+  position: fixed; bottom: 202px; right: 56px; z-index: 65;   /* above the d-pad, clear of Shop/Pray */
   background: rgba(16,42,42,0.82); color: #ffe08a; border: 1px solid rgba(255,224,138,0.45);
   border-radius: 12px; padding: 12px 16px; font: inherit; font-size: 15px; font-weight: 700;
   touch-action: manipulation; user-select: none; -webkit-tap-highlight-color: transparent;

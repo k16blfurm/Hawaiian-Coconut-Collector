@@ -1,0 +1,11 @@
+{
+  "name": "Hawaiian Coconut Collector",
+  "short_name": "ʻAi",
+  "description": "A 3D Hawaiian idle game — grow your island, defend it, conquer your rivals.",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0b3a4a",
+  "theme_color": "#0b3a4a",
+  "orientation": "portrait"
+}
