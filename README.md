@@ -55,6 +55,8 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
   **🛒 Shop** and getting out of the way again the moment you pick a building to place.
   Touch screens also get a d-pad + Jump button, drag-to-orbit camera, compact stats,
   and **⛶ Fullscreen** (with a fallback for iOS Safari). Works in portrait and landscape.
+  On iPhone, **Add to Home Screen** (Share menu) runs the game as a standalone app —
+  true fullscreen, since iOS never lets a web page force it.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
   global blessings (Chief's Blessing, Sacred Grove).
 - 🪨 **An island with obstacles** — rocks wash up as you expand, and your character

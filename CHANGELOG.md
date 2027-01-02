@@ -7,6 +7,28 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.9.0] — 2027-01-02
+
+The *button hygiene* release — no overlaps, a roomier landscape drawer, and real
+fullscreen on iPhone via Add to Home Screen.
+
+### Fixed
+
+- **Jump no longer overlaps Shop/Pray** on narrow phones — it moved to sit above the
+  d-pad, clear of the left-side button stack.
+- **Pray tucks away while the shop drawer is open** — it was sitting on top of the
+  drawer header and hiding the Buildings title.
+- **The landscape purchase drawer was a sliver** — on short screens it now takes 80% of
+  the height (was 58%), so purchases have room.
+
+### Added
+
+- **Standalone/PWA mode**: a web app manifest + iOS meta tags. On iPhone, *Share → Add
+  to Home Screen* runs Hawaiian Clicker as a chromeless app — the only way to get true
+  fullscreen on iOS, which never lets a web page force it. On desktop/Android, ⛶ still
+  does real fullscreen; where the API is missing, ⛶ falls back to a clean full-view
+  mode (HUD overlays hidden).
+
 ## [1.8.0] — 2027-01-02
 
 The *mobile drawer* release. Purchases move out of the way entirely: the shop becomes a
