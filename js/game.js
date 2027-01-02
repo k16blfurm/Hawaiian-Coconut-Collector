@@ -714,6 +714,8 @@ function startPlacementFor(b) {
   if (state.food < cost) return;
   scene.startPlacement(b.id);
   placingType = b.id;
+  // on touch, get the shop drawer out of the way so the island is visible for placing
+  if (document.body.classList.contains('touch')) document.body.classList.remove('panel-open');
   renderPlacementHint(); renderShop();
 }
 
@@ -923,12 +925,16 @@ $('prayBtn').addEventListener('click', prayToGods);
 $('fsBtn').addEventListener('click', () => {
   if (document.fullscreenElement) { document.exitFullscreen(); return; }
   const el = document.documentElement;
-  if (el.requestFullscreen) el.requestFullscreen().catch(() => {});
-  else if (el.webkitRequestFullscreen) el.webkitRequestFullscreen();
+  if (el.requestFullscreen) {
+    el.requestFullscreen().catch(() => document.body.classList.toggle('fs-lite'));
+  } else {
+    // iOS Safari has no element fullscreen — hide the HUD overlays instead
+    document.body.classList.toggle('fs-lite');
+  }
 });
-// shop toggle: on touch devices hide the purchase panel so it stops covering the island
+// shop drawer (touch): pop the purchase panel up from the bottom
 $('shopToggle').addEventListener('click', () => {
-  document.body.classList.toggle('panel-hidden');
+  document.body.classList.toggle('panel-open');
 });
 $('victoryCloseBtn').addEventListener('click', dismissVictory);
 $('riseAgainBtn').addEventListener('click', riseAgain);
