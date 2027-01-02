@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.3.0] — 2027-01-01
+
+The *defense & horizons* release. A full defense roster answers the raiders, and
+the world opens up — a vast ocean with distant islands on the horizon.
+
+### Added
+
+- **Defense roster.** A new Defense section in the side panel: Watchtower (*Hale
+  Kīʻi*), Warrior (*Lawaiʻa*), Kahuna, Rifleman (*Māʻa ʻIli*), Cannon (*Pū*), and
+  War Ship (*Waʻa Hakā*). Each raises your defense power; costs grow as you raise
+  more of the same.
+- **Raider repulsion.** When your total defense power meets or exceeds a raider's
+  strength — which grows each day — raiders are repelled instead of looting. The HUD
+  and the Defense panel show your power versus the current threat.
+- **A vast ocean.** The sea is now ~4× wider in every direction and the sky dome grew
+  to match; the camera zooms out much farther (to 160) so you can see the whole expanse.
+- **Distant islands & far-off peaks.** Five small islands sit out on the horizon and
+  the background hills / volcano were pushed ~2.5× farther away — other lands, waiting
+  for the island wars.
+
+### Changed
+
+- Ocean wave frequency rescaled for the larger plane — gentler, longer swells that
+  don't alias at the new scale.
+
 ## [1.2.0] — 2027-01-01
 
 The *defense & mobile* release. Raiders raise the stakes, a defense tree answers

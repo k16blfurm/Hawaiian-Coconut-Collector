@@ -27,12 +27,17 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
 - 🌇 **Day/night cycle** — a long ~10-minute day and a short ~1-minute night; sky,
   sun, stars, ocean, and lighting shift from dawn through noon to dusk and back.
 - 🛶 **A living world** — NPC boats sail the ocean and birds circle the island.
+- 🌊 **A vast ocean** — the sea stretches to the horizon with distant islands and
+  volcanic peaks far offshore (other lands — for the wars to come). Zoom out (scroll)
+  to take in the whole expanse.
 - 🎁 **Random events** — travelers, drifting canoes, and gifts wash ashore; meet them
   to gain workers or collect ʻai.
 - 🎲 **Pray to the gods** — offer ʻai for a blessing, a payout, or (sometimes) nothing.
-- ⚔️ **Raiders & defense** — from day 3, raiders wash ashore and loot your ʻai every
-  few seconds. Click them to drive them off, or invest in Watchtowers, Palisade
-  Walls, and a War Party. Lose your last ʻai and you go broke — but you can rise again.
+- ⚔️ **Raiders & defense** — from day 3, raiders wash ashore and loot your ʻai.
+  Muster a defense roster — Watchtowers, Warriors, Kahunas, Riflemen, Cannons, War
+  Ships — whose combined power repels them, or click raiders to drive them off
+  yourself. Palisade Walls & a War Party (tech tree) toughen things further. Lose
+  your last ʻai and you go broke — but you can rise again.
 - 🏆 **An endgame** — gather 100M lifetime ʻai to "win" (then keep playing).
 - 📱 **Mobile-friendly** — touch screens get a d-pad + Jump button and a reflowed layout.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock

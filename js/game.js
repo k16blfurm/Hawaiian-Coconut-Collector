@@ -23,9 +23,20 @@ const BUILDINGS = [
   { id: 'canoe',    name: 'Fishing Canoe', haw: 'Waʻa',      baseCost: 550,    workerCap: 2, perWorker: 6,   workerBaseCost: 600 },
   { id: 'fishpond', name: 'Fishpond',      haw: 'Loko Iʻa',  baseCost: 3200,   workerCap: 4, perWorker: 18,  workerBaseCost: 3000 },
   { id: 'farm',     name: 'Garden Farm',   haw: 'Māla ʻAi',  baseCost: 18000,  workerCap: 3, perWorker: 70,  workerBaseCost: 15000 },
-  { id: 'village',  name: 'Village',       haw: 'Ahupuaʻa',  baseCost: 120000, workerCap: 5, perWorker: 260, workerBaseCost: 100000 },
+  { id: 'village', name: 'Village', haw: 'Ahupuaʻa', baseCost: 120000, workerCap: 5, perWorker: 260, workerBaseCost: 100000 },
 ];
 const COST_GROWTH = 1.15;
+
+// --- defense units (muster them to repel the raiders) -------------------------
+const DEFENSES = [
+  { id: 'tower',    name: 'Watchtower', haw: 'Hale Kīʻi',  baseCost: 300,    power: 12 },
+  { id: 'warrior',  name: 'Warrior',    haw: 'Lawaiʻa',    baseCost: 800,    power: 26 },
+  { id: 'kahuna',   name: 'Kahuna',     haw: 'Kahuna',     baseCost: 2600,   power: 55 },
+  { id: 'rifleman', name: 'Rifleman',   haw: 'Māʻa ʻIli',  baseCost: 8000,   power: 110 },
+  { id: 'cannon',   name: 'Cannon',     haw: 'Pū',         baseCost: 26000,  power: 260 },
+  { id: 'ship',     name: 'War Ship',   haw: 'Waʻa Hakā',  baseCost: 90000,  power: 560 },
+];
+const DEF_COST_GROWTH = 1.35;
 const WORKER_GROWTH = 1.4;
 const EXPAND_BASE = 600, EXPAND_GROWTH = 1.7, EXPAND_RADIUS = 4, EXPAND_BOOST = 1.05;
 // day/night clock — a long pleasant day and a short night. timeOfDay phase:
@@ -130,6 +141,7 @@ const state = {
   workers: {},    // workers hired, per type (capped by owned * workerCap)
   upgrades: {},   // tree upgrade id -> purchased (blessings, expand)
   tools: {},      // tiered tool id -> current tier (0 = not owned)
+  defense: {},    // defense unit id -> count raised
   islandExpands: 0,
   placements: [], // { type, x, z }
   timeOfDay: 0.30, // 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
@@ -139,6 +151,7 @@ const state = {
   won: false,       // endgame reached (lifetime ʻai milestone)
 };
 BUILDINGS.forEach(b => { state.owned[b.id] = 0; state.workers[b.id] = 0; });
+DEFENSES.forEach(d => { state.defense[d.id] = 0; });
 
 let placingType = null;    // building id currently being placed
 let paused = false;
@@ -183,6 +196,13 @@ function cps() {
   return sum * g;
 }
 function buildingCost(b) { return Math.ceil(b.baseCost * Math.pow(COST_GROWTH, state.owned[b.id])); }
+function defenseCost(d) { return Math.ceil(d.baseCost * Math.pow(DEF_COST_GROWTH, state.defense[d.id] || 0)); }
+function defensePower() {
+  let p = 0;
+  for (const d of DEFENSES) p += (state.defense[d.id] || 0) * d.power;
+  return p;
+}
+function raiderStrength() { return 20 + state.day * 6; }   // raiders grow tougher each day
 function expandCost() { return Math.ceil(EXPAND_BASE * Math.pow(EXPAND_GROWTH, state.islandExpands)); }
 function workerCost(id) {
   const b = buildingById(id);
@@ -214,7 +234,7 @@ function save() {
     const data = {
       food: state.food, totalFood: state.totalFood, clicks: state.clicks, clickBase: state.clickBase,
       owned: state.owned, workers: state.workers,
-      upgrades: state.upgrades, tools: state.tools, islandExpands: state.islandExpands, placements: state.placements,
+      upgrades: state.upgrades, tools: state.tools, defense: state.defense, islandExpands: state.islandExpands, placements: state.placements,
       timeOfDay: state.timeOfDay, day: state.day,
       freeWorkers: state.freeWorkers, buffRemaining: state.buffRemaining, won: state.won,
     };
@@ -234,6 +254,8 @@ function load() {
     });
     if (!state.upgrades || typeof state.upgrades !== 'object') state.upgrades = {};
     if (!state.tools || typeof state.tools !== 'object') state.tools = {};
+    if (!state.defense || typeof state.defense !== 'object') state.defense = {};
+    DEFENSES.forEach(d => { if (state.defense[d.id] === undefined) state.defense[d.id] = 0; });
     if (!Array.isArray(state.placements)) state.placements = [];
     // day/night clock defaults (older saves won't have these)
     if (typeof state.timeOfDay !== 'number' || state.timeOfDay < 0 || state.timeOfDay >= 1) state.timeOfDay = 0.30;
@@ -318,6 +340,34 @@ function renderWorkers() {
     d.textContent = 'Place a building first, then hire workers for it.';
     el.appendChild(d);
   }
+}
+
+function renderDefense() {
+  const el = $('defenseShop');
+  if (!el) return;
+  el.innerHTML = '';
+  const power = defensePower();
+  const strength = raiderStrength();
+  for (const d of DEFENSES) {
+    const cost = defenseCost(d);
+    const owned = state.defense[d.id] || 0;
+    const row = document.createElement('button');
+    row.className = 'shop-row';
+    row.disabled = state.food < cost || paused;
+    row.innerHTML = `
+      <span class="row-name">${d.name} <em>${d.haw}</em></span>
+      <span class="row-meta">${owned ? owned + ' raised' : '+' + d.power + ' power'}</span>
+      <span class="row-cost">${fmt(cost)} ʻai</span>`;
+    row.addEventListener('click', () => buyDefense(d.id));
+    el.appendChild(row);
+  }
+  const summary = document.createElement('div');
+  summary.className = 'row-meta';
+  summary.style.padding = '4px 2px';
+  summary.textContent = state.day >= 3
+    ? 'Power ' + fmt(power) + (power >= strength ? ' — raiders will be repelled' : ' — raiders (strength ' + fmt(strength) + ') may loot!')
+    : 'Raiders come from day 3 — muster defenses now.';
+  el.appendChild(summary);
 }
 
 function nodeState(n) {
@@ -444,7 +494,7 @@ function renderHUD() {
   const buff = state.buffRemaining > 0 ? '  🔆 blessed ×1.5 · ' + Math.ceil(state.buffRemaining) + 's' : '';
   $('cps').textContent = fmt(cps()) + ' /s' + buff;
   $('clicks').textContent = fmt(clickPower()) + ' per forage';
-  $('total').textContent = 'lifetime: ' + fmt(state.totalFood) + ' ʻai · island tier ' + (state.islandExpands + 1);
+  $('total').textContent = 'lifetime: ' + fmt(state.totalFood) + ' ʻai · island tier ' + (state.islandExpands + 1) + ' · defense ' + fmt(defensePower());
   $('timeOfDay').textContent = 'Day ' + state.day + ' · ' + dayPhase(state.timeOfDay);
 }
 
@@ -486,6 +536,18 @@ function collectFromBuilding(type, x, y) { // click a placed building to hand-ha
   state.food += gain; state.totalFood += gain; state.clicks++;
   floatText('+' + fmt(gain), x, y);
   renderHUD(); renderShop(); renderWorkers(); renderTree();
+}
+
+function buyDefense(id) {
+  if (paused) return;
+  const d = DEFENSES.find(x => x.id === id);
+  if (!d) return;
+  const cost = defenseCost(d);
+  if (state.food < cost) return;
+  state.food -= cost;
+  state.defense[id] = (state.defense[id] || 0) + 1;
+  renderHUD(); renderDefense(); renderShop(); renderWorkers(); renderTree();
+  save();
 }
 
 function hireWorker(id) {
@@ -699,7 +761,7 @@ for (let i = 0; i < state.islandExpands; i++) scene.growIsland(EXPAND_RADIUS);
 if (state.upgrades.grove) scene.addGrove();
 scene.syncWorkers(state.workers);      // place worker figures for hired workers
 scene.setTimeOfDay(state.timeOfDay);   // set the sky to the saved time before first paint
-renderHUD(); renderShop(); renderWorkers(); renderTree(); renderPlacementHint();
+renderHUD(); renderShop(); renderWorkers(); renderDefense(); renderTree(); renderPlacementHint();
 showNodeInfo(null);                    // default upgrade-tooltip text
 $('menuBtn').addEventListener('click', toggleMenu);
 $('closeMenuBtn').addEventListener('click', closeMenu);
@@ -771,18 +833,24 @@ function loop(now) {
       const life = kind === 'raider' ? (has('warparty') ? 12 : 45) : 45;
       if (scene.eventCount() < 3) scene.spawnEvent(kind, life);
     }
-    // raiders loot while they're here — every 5s they make off with a share of your ʻai
+    // raiders either get repelled by your defenses or they loot — checked every 5s
     if (scene.raiderCount() > 0) {
       raiderStealAcc -= dt;
       if (raiderStealAcc <= 0) {
         raiderStealAcc = 5;
-        let theft = Math.max(50, Math.round(state.food * 0.06)) * scene.raiderCount();
-        if (has('palisade')) theft = Math.round(theft * 0.55);
-        const stolen = Math.min(state.food, theft);
-        if (stolen > 0) {
-          state.food -= stolen;
-          floatText('-' + fmt(stolen) + ' ʻai looted!', window.innerWidth * 0.5, window.innerHeight * 0.3);
-          if (state.food <= 0) goBroke();   // they took your last ʻai — you're broke
+        if (defensePower() >= raiderStrength()) {
+          scene.clearRaiders();                 // your defenses hold — they flee
+          floatText('Your defenses repelled the raiders!', window.innerWidth * 0.5, window.innerHeight * 0.3);
+          renderHUD(); renderDefense();
+        } else {
+          let theft = Math.max(50, Math.round(state.food * 0.06)) * scene.raiderCount();
+          if (has('palisade')) theft = Math.round(theft * 0.55);
+          const stolen = Math.min(state.food, theft);
+          if (stolen > 0) {
+            state.food -= stolen;
+            floatText('-' + fmt(stolen) + ' ʻai looted!', window.innerWidth * 0.5, window.innerHeight * 0.3);
+            if (state.food <= 0) goBroke();   // they took your last ʻai — you're broke
+          }
         }
       }
     }
@@ -791,7 +859,7 @@ function loop(now) {
   acc += dt;
   if (acc > 0.5) {
     acc = 0;
-    renderHUD(); renderShop(); renderWorkers(); renderTree();
+    renderHUD(); renderShop(); renderWorkers(); renderDefense(); renderTree();
     checkEndgame();
     save();
   }

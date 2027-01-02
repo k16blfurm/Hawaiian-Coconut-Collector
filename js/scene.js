@@ -145,7 +145,7 @@ export function createScene(canvas, opts = {}) {
         gl_FragColor = vec4(col,1.0);
       }`
   });
-  const sky = new THREE.Mesh(new THREE.SphereGeometry(280, 32, 16), skyMat);
+  const sky = new THREE.Mesh(new THREE.SphereGeometry(1200, 32, 16), skyMat);
   scene.add(sky);
 
   // --- ocean (animated shader water, turquoise + foam + glints) --------------
@@ -157,8 +157,8 @@ export function createScene(canvas, opts = {}) {
       void main(){
         vUv = uv;
         vec3 p = position;
-        float e = sin(p.x*0.14 + uTime*1.2)*0.7 + sin(p.y*0.2 + uTime*0.8)*0.5
-                + sin((p.x+p.y)*0.06 + uTime*0.5)*0.4;
+        float e = sin(p.x*0.05 + uTime*1.2)*0.7 + sin(p.y*0.075 + uTime*0.8)*0.5
+                + sin((p.x+p.y)*0.02 + uTime*0.5)*0.4;
         p.z += e; vElev = e;
         vec4 wp = modelMatrix * vec4(p,1.0); vWorld = wp.xyz;
         gl_Position = projectionMatrix * viewMatrix * wp;
@@ -179,13 +179,13 @@ export function createScene(canvas, opts = {}) {
         float foam = smoothstep(0.75, 1.1, vElev);
         col = mix(col, vec3(0.92,0.97,1.0), foam*0.55*(0.35+0.65*uDaylight));
         // sun glints / sparkles (fade out at night)
-        float sp = sin(vWorld.x*1.5+uTime*2.2)*sin(vWorld.z*1.7-uTime*1.6);
+        float sp = sin(vWorld.x*0.2+uTime*2.2)*sin(vWorld.z*0.22-uTime*1.6);
         float glint = smoothstep(0.86,1.0, sp*0.5+0.5);
         col += vec3(1.0,0.85,0.55)*glint*0.25*uDaylight;
         gl_FragColor = vec4(col,1.0);
       }`
   });
-  const water = new THREE.Mesh(new THREE.PlaneGeometry(420, 420, 100, 100), waterMat);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(1600, 1600, 150, 150), waterMat);
   water.rotation.x = -Math.PI / 2;
   water.position.y = -1.4;
   scene.add(water);
@@ -216,11 +216,11 @@ export function createScene(canvas, opts = {}) {
     m.position.set(x, h / 2 - 2, z);
     scene.add(m); return m;
   }
-  hill(-80, -100, 36, 44, 0x3a6f45);
-  hill(70, -120, 44, 56, 0x2f5d3c);
-  const volcano = hill(15, -150, 48, 64, 0x4a3b31);
-  const crater = new THREE.Mesh(new THREE.SphereGeometry(6, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff6a3a }));
-  crater.position.set(15, 60, -150);
+  hill(-200, -260, 44, 54, 0x3a6f45);
+  hill(180, -300, 52, 66, 0x2f5d3c);
+  const volcano = hill(40, -380, 56, 74, 0x4a3b31);
+  const crater = new THREE.Mesh(new THREE.SphereGeometry(7, 16, 16), new THREE.MeshBasicMaterial({ color: 0xff6a3a }));
+  crater.position.set(40, 68, -380);
   scene.add(crater);
 
   // --- palms (better: tapered trunk, crown of fronds, coconuts) --------------
@@ -258,6 +258,29 @@ export function createScene(canvas, opts = {}) {
     scene.add(g); return g;
   }
   // (island starts clear — palms come from placed buildings & the sacred grove)
+
+  // --- distant islands out on the horizon (other lands — for the wars ahead) --
+  function farIsland(x, z, s) {
+    const g = new THREE.Group();
+    const sandD = new THREE.Mesh(new THREE.CircleGeometry(7 * s, 32), sandMat);
+    sandD.rotation.x = -Math.PI / 2; sandD.position.y = -0.5; g.add(sandD);
+    const grassD = new THREE.Mesh(new THREE.CircleGeometry(5.5 * s, 32), grassMat);
+    grassD.rotation.x = -Math.PI / 2; grassD.position.y = -0.28; g.add(grassD);
+    const n = 2 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < n; i++) {
+      const a = Math.random() * Math.PI * 2, r = Math.random() * 3 * s;
+      const p = makePalmGroup(0.45 * s);
+      p.position.set(Math.cos(a) * r, 0, Math.sin(a) * r);
+      g.add(p);
+    }
+    g.position.set(x, 0, z);
+    scene.add(g);
+  }
+  farIsland(430, -320, 1.0);
+  farIsland(-520, 260, 1.3);
+  farIsland(320, 540, 0.8);
+  farIsland(-380, -540, 1.1);
+  farIsland(640, 140, 0.9);
 
   // --- rocks & coral (base decorations, colorful + prominent) ------------------
   const blockedSpots = [];  // decorations that block building placement (rocks & coral)
@@ -819,7 +842,7 @@ export function createScene(canvas, opts = {}) {
   // zoom
   canvas.addEventListener('wheel', (e) => {
     e.preventDefault();
-    orbit.radius = clamp(orbit.radius + e.deltaY * 0.02, 16, 80);
+    orbit.radius = clamp(orbit.radius + e.deltaY * 0.02, 16, 160);
     placeCamera();
   }, { passive: false });
 
