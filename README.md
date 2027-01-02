@@ -50,10 +50,11 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
   wash treasure ashore (and knock one building out for 30s), and the far volcano erupts
   in lava and ash. The HUD badge tracks the weather.
 - 🏆 **An endgame** — gather 100M lifetime ʻai to "win" (then keep playing).
-- 📱 **Mobile-friendly** — touch screens get a d-pad + Jump button, smooth drag-to-orbit
-  camera controls, and a reflowed layout that works in portrait *and* landscape. A
-  **🛒 Shop** toggle hides the purchase panel so it never covers your character, and
-  **⛶ Fullscreen** works on desktop and mobile alike.
+- 📱 **Mobile-friendly** — the purchase panel is now a **bottom drawer**: parked out of
+  the way so the island and your character are always visible, popping up when you tap
+  **🛒 Shop** and getting out of the way again the moment you pick a building to place.
+  Touch screens also get a d-pad + Jump button, drag-to-orbit camera, compact stats,
+  and **⛶ Fullscreen** (with a fallback for iOS Safari). Works in portrait and landscape.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
   global blessings (Chief's Blessing, Sacred Grove).
 - 🪨 **An island with obstacles** — rocks wash up as you expand, and your character
@@ -86,7 +87,7 @@ then open <http://localhost:8734> in your browser.
 | **🎲 Pray** | Offer ʻai to the gods for a blessing or payout |
 | **☰ Menu** | Upgrade & defender trees (tabbed), Island Wars, pause, reset |
 | **⛶ Fullscreen** | Toggle fullscreen (desktop & mobile) |
-| **🛒 Shop** *(touch only)* | Show / hide the purchase panel so it stops covering the island |
+| **🛒 Shop** *(touch only)* | Pop the purchase drawer up from the bottom — it auto-hides while you place a building |
 | **On touch screens** | A d-pad + Jump button appear automatically |
 
 ## The loop

@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.8.0] — 2027-01-02
+
+The *mobile drawer* release. Purchases move out of the way entirely: the shop becomes a
+bottom drawer that pops up on demand, and the island — and your character — stay visible.
+
+### Changed
+
+- **The purchase panel is now a bottom drawer on touch devices.** It's parked off-screen
+  by default (so portrait mode finally shows the island and your character), pops up when
+  you tap **🛒 Shop**, and slides away automatically the moment you tap a building to
+  place — you place it, you see it land.
+- **Stats overlay is compact on phones** — smaller title, food count, and sub-lines so
+  the HUD stops eating the scene.
+
+### Added
+
+- **Fullscreen fallback for iOS Safari**, which has no element-fullscreen API: ⛶ hides
+  the HUD overlays instead, giving a clean full-view mode.
+
+### Fixed
+
+- **Portrait mode was unplayable** — the always-visible purchase panel covered the
+  character. The drawer design removes the obstruction; the panel only exists while you
+  are shopping.
+
 ## [1.7.0] — 2027-01-02
 
 The *mobile usability* release. The broken Defenders icons are fixed, phones get a
