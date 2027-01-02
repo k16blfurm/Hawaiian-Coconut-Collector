@@ -866,6 +866,10 @@ function riseAgain() {
 // --- menu (pause / reset / upgrade tree) --------------------------------------
 function toggleMenu() { $('menuOverlay').classList.toggle('show'); }
 function closeMenu() { $('menuOverlay').classList.remove('show'); }
+function switchMenuTab(tab) {
+  document.querySelectorAll('.menu-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === tab));
+  document.querySelectorAll('.menu-pane').forEach(p => p.classList.toggle('active', p.id === 'pane-' + tab));
+}
 function togglePause() {
   paused = !paused;
   $('pauseBtn').textContent = paused ? '▶ Resume' : '⏸ Pause';
@@ -911,6 +915,7 @@ showNodeInfo(null);                    // default upgrade-tooltip text
 $('menuBtn').addEventListener('click', toggleMenu);
 $('closeMenuBtn').addEventListener('click', closeMenu);
 $('menuBackdrop').addEventListener('click', closeMenu);
+document.querySelectorAll('.menu-tab').forEach(t => t.addEventListener('click', () => switchMenuTab(t.dataset.tab)));
 $('pauseBtn').addEventListener('click', togglePause);
 $('resetBtn').addEventListener('click', resetProgress);
 $('prayBtn').addEventListener('click', prayToGods);

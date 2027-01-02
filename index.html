@@ -58,12 +58,23 @@
         <button id="pauseBtn">⏸ Pause</button>
         <button id="resetBtn" class="danger">Reset progress</button>
       </div>
-      <h2>Upgrades <span class="tag">tap a node to buy · hover to learn</span></h2>
-      <svg id="tree" viewBox="0 0 460 640" aria-label="upgrade tree"></svg>
-      <h2>Defenders <span class="tag">protect the island from raiders</span></h2>
-      <svg id="defenseTree" viewBox="0 0 460 480" aria-label="defense tree"></svg>
-      <h2>Island Wars <span class="tag">spend a war ship + ʻai to capture a rival isle</span></h2>
-      <div id="warsShop"></div>
+      <div class="menu-tabs">
+        <button class="menu-tab active" data-tab="upgrades">🌱 Upgrades</button>
+        <button class="menu-tab" data-tab="defenders">🛡 Defenders</button>
+        <button class="menu-tab" data-tab="wars">⚔ Wars</button>
+      </div>
+      <div class="menu-pane active" id="pane-upgrades">
+        <p class="pane-tag">tap a node to buy · hover to learn</p>
+        <svg id="tree" viewBox="65 30 365 610" aria-label="upgrade tree"></svg>
+      </div>
+      <div class="menu-pane" id="pane-defenders">
+        <p class="pane-tag">protect the island from raiders</p>
+        <svg id="defenseTree" viewBox="65 35 330 430" aria-label="defense tree"></svg>
+      </div>
+      <div class="menu-pane" id="pane-wars">
+        <p class="pane-tag">spend a war ship + ʻai to capture a rival isle</p>
+        <div id="warsShop"></div>
+      </div>
       <div id="nodeInfo" class="node-info"></div>
     </div>
   </div>

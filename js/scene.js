@@ -203,12 +203,29 @@ export function createScene(canvas, opts = {}) {
   grass.receiveShadow = true;
   scene.add(grass);
   function growIsland(amount) {
+    const oldR = islandRadius;
     islandRadius += amount;
     grass.geometry.dispose();
     grass.geometry = new THREE.CircleGeometry(islandRadius, 64);
     sand.geometry.dispose();
     sand.geometry = new THREE.CircleGeometry(islandRadius + 10, 64); // sand ring tracks the island so water never shows beneath it
+    scatterRocksOnNewLand(oldR, islandRadius);   // the fresh land gets a few random rocks
     layoutDefense();   // re-position the defense garrison around the new shore
+  }
+  // sprinkle 1–2 new rocks across the ring of land that was just added
+  function scatterRocksOnNewLand(innerR, outerR) {
+    const n = 1 + Math.floor(Math.random() * 2);
+    let placed = 0, tries = 0;
+    while (placed < n && tries < 30) {
+      tries++;
+      const a = Math.random() * Math.PI * 2;
+      const r = innerR + 1 + Math.random() * Math.max(1, outerR - innerR - 2);
+      const x = Math.cos(a) * r, z = Math.sin(a) * r, s = 0.9 + Math.random() * 1.1;
+      let ok = true;
+      for (const b of blockedSpots) if (Math.hypot(x - b.x, z - b.z) < b.r + s + 2) { ok = false; break; }
+      if (ok) for (const p of placedPositions) if (Math.hypot(x - p.x, z - p.z) < 4 + s) { ok = false; break; }
+      if (ok) { rock(x, z, s); placed++; }
+    }
   }
 
   // --- distant hills / volcano ------------------------------------------------
@@ -433,6 +450,13 @@ export function createScene(canvas, opts = {}) {
   const _right = new THREE.Vector3();  // camera's horizontal right
   const _move = new THREE.Vector3();
   const WORLD_UP = new THREE.Vector3(0, 1, 0);
+  // --- character collision: rocks / coral / placed buildings block walking -----
+  const CHAR_R = 0.6, BUILDING_R = 1.5;
+  function collides(x, z) {
+    for (const b of blockedSpots) if (Math.hypot(x - b.x, z - b.z) < b.r + CHAR_R) return true;
+    for (const p of placedPositions) if (Math.hypot(x - p.x, z - p.z) < BUILDING_R + CHAR_R) return true;
+    return false;
+  }
   function updateCharacter(dt) {
     // forward = camera -> orbit target, flattened to the ground plane
     _look.subVectors(orbit.target, camera.position);
@@ -457,6 +481,12 @@ export function createScene(canvas, opts = {}) {
       let nz = character.position.z + _move.z * speed;
       const d = Math.hypot(nx, nz), maxR = islandRadius - 1.5;
       if (d > maxR) { nx *= maxR / d; nz *= maxR / d; }
+      // rocks / coral / buildings block walking — slide along them, never pass through
+      if (!collides(character.position.x, character.position.z) && collides(nx, nz)) {
+        if (!collides(nx, character.position.z)) nz = character.position.z;       // slide on x
+        else if (!collides(character.position.x, nz)) nx = character.position.x;  // slide on z
+        else { nx = character.position.x; nz = character.position.z; }            // fully blocked
+      }
       character.position.x = nx; character.position.z = nz;
       character.rotation.y = Math.atan2(_move.x, _move.z);
     }
