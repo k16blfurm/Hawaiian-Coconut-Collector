@@ -28,10 +28,11 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
   sun, stars, ocean, and lighting shift from dawn through noon to dusk and back.
 - 🛶 **A living world** — NPC boats sail the ocean and birds circle the island.
 - 🌊 **A vast ocean** — the sea stretches to the horizon with distant islands and
-  volcanic peaks far offshore (other lands — for the wars to come). Zoom out (scroll)
-  to take in the whole expanse.
+  volcanic peaks far offshore. Those horizon islands are rivals — your opponents in the
+  island wars. Zoom out (scroll) to take in the whole expanse.
 - 🎁 **Random events** — travelers, drifting canoes, and gifts wash ashore; meet them
-  to gain workers or collect ʻai.
+  to gain workers or collect ʻai. Canoe & gift bounties scale with your current
+  production, so they stay a meaningful bonus as your island grows.
 - 🎲 **Pray to the gods** — offer ʻai for a blessing, a payout, or (sometimes) nothing.
 - ⚔️ **Raiders & defense** — from day 3, raiders wash ashore and loot your ʻai.
   Muster a defense roster — Watchtowers, Warriors, Kahunas, Riflemen, Cannons, and
@@ -39,8 +40,16 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
   combined power repels raiders (or click them to drive them off yourself). A second
   **Defenders tech tree** — Watchtower, Palisade Walls, War Party, Training Grounds,
   and Bastions — toughens your defenses further. Lose your last ʻai and you go broke.
+- ⚔️ **Island wars** — the horizon islands are rivals. Spend a War Ship and ʻai to raid
+  one (☰ Menu → Island Wars): win and you capture it — it flies your banner and pays
+  steady ʻai every second; lose and your war party is repelled. From day 5, rivals you
+  haven't captured send raiders against you.
+- 🌦 **Weather & volcanoes** — storms halve your ʻai while workers shelter, tsunamis
+  wash treasure ashore (and knock one building out for 30s), and the far volcano erupts
+  in lava and ash. The HUD badge tracks the weather.
 - 🏆 **An endgame** — gather 100M lifetime ʻai to "win" (then keep playing).
-- 📱 **Mobile-friendly** — touch screens get a d-pad + Jump button and a reflowed layout.
+- 📱 **Mobile-friendly** — touch screens get a d-pad + Jump button, smooth drag-to-orbit
+  camera controls, and a reflowed layout with phone-sized upgrade menus.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
   global blessings (Chief's Blessing, Sacred Grove).
 - 💾 **Auto-save** — progress is stored in your browser and restored on reload.
@@ -69,7 +78,7 @@ then open <http://localhost:8734> in your browser.
 | **Drag** | Orbit the camera |
 | **Scroll** | Zoom in / out |
 | **🎲 Pray** | Offer ʻai to the gods for a blessing or payout |
-| **☰ Menu** | Upgrade tree, pause, reset |
+| **☰ Menu** | Upgrade trees, Island Wars, pause, reset |
 | **On touch screens** | A d-pad + Jump button appear automatically |
 
 ## The loop
@@ -80,6 +89,8 @@ then open <http://localhost:8734> in your browser.
 4. Open the **☰ Menu**: hover any upgrade node to learn exactly what it does, then
    tap to buy. Tool tiers boost a resource's worker yield; blessings boost everything.
 5. **Expand the island** when you run out of room.
+6. **Defend & conquer** — muster defenses against raiders, spend War Ships to capture
+   the rival islands on the horizon, and ride out storms, tsunamis, and eruptions.
 
 ## Tech
 

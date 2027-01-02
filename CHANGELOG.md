@@ -7,6 +7,43 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.5.0] — 2027-01-01
+
+The *island wars & weather* release. The horizon islands become rivals you can conquer,
+storms and volcanoes shake up the island, runaway ʻai bounties are tamed, and mobile
+controls get a once-over.
+
+### Added
+
+- **Island wars.** The five islands on the horizon are now rivals. Open the ☰ Menu →
+  **Island Wars** and spend a War Ship (*Waʻa Hakā*) plus ʻai to raid one: succeed and
+  you capture it — it flies your banner and pays a steady ʻai bonus every second; fail
+  and your war party is repelled (the ʻai is spent). Capture them all for the fullest
+  empire. From day 5, any rival you haven't captured will send raiders against your
+  island.
+- **Weather & volcanoes.** From day 2, weather strikes on its own clock: **storms** roll
+  in and halve your ʻai while workers shelter (but wash up a gift), **tsunamis** wash
+  treasure ashore and knock one building out for 30s, and the far **volcano erupts** —
+  lava and ash light up the horizon and enrich the shore. A HUD badge always shows the
+  current weather.
+
+### Changed
+
+- **Visitor bounties scale with your production, not an explosion.** Canoe and gift ʻai
+  rewards used to be `base × 3^(island expansions)` — an unbounded exponential that could
+  balloon to astronomically silly numbers (a "centillion" from a single canoe) as the
+  island grew. They're now sized off your current ʻai production (a canoe ≈ 25 seconds of
+  output, a gift ≈ 10) plus a capped island-tier bonus, so they stay a meaningful bonus
+  that never runs away.
+
+### Fixed
+
+- **Mobile camera controls.** Touch drags were being eaten by text-selection / tap
+  highlight (the page "thought it was text"), making orbit-on-drag hard. Disabled both on
+  the canvas and body so camera orbit works smoothly on touch screens.
+- **Upgrades menu is phone-sized.** The tech-tree SVGs rendered ~490px tall on mobile;
+  they're now capped to ~34vh so the menu fits and scrolls comfortably.
+
 ## [1.4.0] — 2027-01-01
 
 The *defenders* release. Defense becomes physical, a dedicated Defenders tech tree
@@ -176,5 +213,5 @@ From the repository history (pre-1.0, untagged):
 
 ### Planned
 
-- More survival mechanics keyed to the day/night clock (food upkeep, storms,
+- More survival mechanics keyed to the day/night clock (food upkeep,
   night-time hazards).
