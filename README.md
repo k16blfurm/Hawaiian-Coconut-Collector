@@ -24,6 +24,8 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
 - 🔪 **Tiered tools** — Knife (*wuhu*), Fishing Net (*muku*), Hoe (*ʻoʻō*), and Sickle
   (*maʻa*), each upgradeable through 4 tiers that multiply the ʻai yield of the
   resource they serve.
+- 🗂️ **Tabbed menu** — Upgrades, Defenders, and Island Wars each get their own tab, so
+  the trees get room to breathe instead of being stacked together.
 - 🌇 **Day/night cycle** — a long ~10-minute day and a short ~1-minute night; sky,
   sun, stars, ocean, and lighting shift from dawn through noon to dusk and back.
 - 🛶 **A living world** — NPC boats sail the ocean and birds circle the island.
@@ -52,6 +54,8 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
   camera controls, and a reflowed layout with phone-sized upgrade menus.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
   global blessings (Chief's Blessing, Sacred Grove).
+- 🪨 **An island with obstacles** — rocks wash up as you expand, and your character
+  walks around rocks, coral, and buildings instead of through them.
 - 💾 **Auto-save** — progress is stored in your browser and restored on reload.
 
 ## Getting started
@@ -78,7 +82,7 @@ then open <http://localhost:8734> in your browser.
 | **Drag** | Orbit the camera |
 | **Scroll** | Zoom in / out |
 | **🎲 Pray** | Offer ʻai to the gods for a blessing or payout |
-| **☰ Menu** | Upgrade trees, Island Wars, pause, reset |
+| **☰ Menu** | Upgrade & defender trees (tabbed), Island Wars, pause, reset |
 | **On touch screens** | A d-pad + Jump button appear automatically |
 
 ## The loop

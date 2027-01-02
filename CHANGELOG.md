@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.6.0] — 2027-01-01
+
+The *navigation & obstacles* release. The upgrade menu gets organized into tabs, and
+the island starts pushing back — rocks wash up as you grow, and nothing walks through
+anything.
+
+### Added
+
+- **Tabbed menu.** The ☰ menu is now three tabs — 🌱 Upgrades · 🛡 Defenders · ⚔ Wars —
+  so each tree gets its own full panel instead of being stacked and squeezed together.
+- **Character collision.** Rocks, coral, and your placed buildings now block walking.
+  Your character slides along obstacles instead of passing through or getting stuck, so
+  the island has real furniture to navigate around.
+- **Growing rocks.** Every time you expand the island, 1–2 random rocks wash up on the
+  fresh land. They block walking and building placement just like the island's original
+  rocks — the more you grow, the more obstacles appear.
+
+### Changed
+
+- **Tech-tree nodes render bigger.** Tightened the trees' SVG viewBox to hug the nodes
+  (the old boxes carried dead margin around them), so nodes are ~25% larger and easier
+  to read and tap. The over-tight height cap that was crushing the trees on phones is
+  gone too.
+
 ## [1.5.0] — 2027-01-01
 
 The *island wars & weather* release. The horizon islands become rivals you can conquer,
