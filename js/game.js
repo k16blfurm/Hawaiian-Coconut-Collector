@@ -100,6 +100,14 @@ const TREE = [
   { id: 'ancestral', name: 'Ancestral Light', cost: 2000000, parent: 'guardian',
     desc: 'All workers +30% ʻai.', x: 230, y: 600 },
 
+  // defense — protection against the raiders that come after day 3
+  { id: 'watchtower', name: 'Watchtower', haw: 'Hale Kīʻi', cost: 250000, parent: 'hub',
+    desc: 'Lookouts spot raiders early — they are 40% less likely to come.', x: 75, y: 420 },
+  { id: 'palisade', name: 'Palisade Walls', haw: 'Pā', cost: 600000, parent: 'watchtower',
+    desc: 'Walls and trenches — raiders steal 45% less ʻai.', x: 75, y: 500 },
+  { id: 'warparty', name: 'War Party', haw: 'Lawaiʻa', cost: 1500000, parent: 'palisade',
+    desc: 'Your war party drives raiders off within 12s of landing.', x: 75, y: 580 },
+
   // island growth (repeatable)
   { id: 'expand', name: 'Expand Island', haw: 'Hoʻanaʻa', repeatable: true, parent: 'hub',
     desc: 'The island grows · all workers +5% ʻai.', x: 230, y: 60 },
@@ -190,9 +198,10 @@ function fmt(n) {
     const s = n < 10 ? n.toFixed(1) : Math.floor(n).toString();
     return s.replace(/\.0$/, '');
   }
-  const units = ['K', 'M', 'B', 'T'];
+  const units = ['K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
   let u = -1, v = n;
-  while (v >= 1000 && u < units.length - 1) { v /= 1000; u++; }
+  while (v >= 999.5 && u < units.length - 1) { v /= 1000; u++; }   // epsilon: float-safe at exact power boundaries
+  if (v >= 999.5) return n.toExponential(2).replace('e+', 'e');   // beyond Dc — scientific notation
   let s = v.toFixed(v < 10 ? 2 : v < 100 ? 1 : 0);
   if (s.includes('.')) s = s.replace(/0+$/, '').replace(/\.$/, '');
   return s + units[u];
@@ -241,7 +250,7 @@ function load() {
     }
     // v5: tiered tools replace the old one-shot speed/yield upgrades. Keep only
     // the global blessings; drop retired node ids (players re-buy tools).
-    const keep = new Set(['chief', 'grove', 'feast', 'guardian', 'ancestral']);
+    const keep = new Set(['chief', 'grove', 'feast', 'guardian', 'ancestral', 'watchtower', 'palisade', 'warparty']);
     for (const id of Object.keys(state.upgrades)) if (!keep.has(id)) delete state.upgrades[id];
     // clamp tool tiers to a valid range
     for (const t of TOOLS) {
@@ -496,6 +505,7 @@ function hireWorker(id) {
 
 function startPlacementFor(b) {
   if (paused) return;
+  if (placingType === b.id) { onCancelPlacement(); return; }   // tap again to cancel (handy on touch)
   const cost = buildingCost(b);
   if (state.food < cost) return;
   scene.startPlacement(b.id);
@@ -577,6 +587,9 @@ function onEventClick(kind, x, y) {
       state.freeWorkers++;
       floatText('No open slots — they work the land free! (+5% ʻai)', x, y);
     }
+  } else if (kind === 'raider') {
+    // you drove the raiders off before they looted any more
+    floatText('You drove the raiders away!', x, y);
   } else {
     // a canoe or gift washes ashore with ʻai aboard (bigger the further your island has grown)
     const reward = kind === 'canoe'
@@ -619,7 +632,7 @@ function prayToGods() {
 }
 
 // --- endgame: a lifetime-ʻai milestone "wins" the game -------------------------
-const ENDGAME_FOOD = 10000000;  // 10M lifetime ʻai
+const ENDGAME_FOOD = 100000000; // 100M lifetime ʻai — the real endgame
 function checkEndgame() {
   if (!state.won && state.totalFood >= ENDGAME_FOOD) {
     state.won = true;
@@ -631,6 +644,19 @@ function checkEndgame() {
   }
 }
 function dismissVictory() { $('victoryBanner').style.display = 'none'; }
+
+// --- bankruptcy: raiders looted your last ʻai ---------------------------------
+function goBroke() {
+  scene.clearRaiders();                 // they got their loot and sail off
+  $('brokeBanner').style.display = 'flex';
+  $('brokeStats').textContent = 'looted on day ' + state.day + ' · ' + fmt(state.totalFood) + ' ʻai gathered lifetime';
+  save();
+}
+function riseAgain() {
+  resetting = true;
+  try { localStorage.removeItem(SAVE_KEY); } catch (e) {}
+  location.reload();
+}
 
 // --- menu (pause / reset / upgrade tree) --------------------------------------
 function toggleMenu() { $('menuOverlay').classList.toggle('show'); }
@@ -682,6 +708,30 @@ $('pauseBtn').addEventListener('click', togglePause);
 $('resetBtn').addEventListener('click', resetProgress);
 $('prayBtn').addEventListener('click', prayToGods);
 $('victoryCloseBtn').addEventListener('click', dismissVictory);
+$('riseAgainBtn').addEventListener('click', riseAgain);
+
+// --- touch controls (mobile): virtual d-pad + jump ----------------------------
+if ('ontouchstart' in window || navigator.maxTouchPoints > 0) document.body.classList.add('touch');
+const pressedDirs = new Set();
+function applyTouchMove() {
+  let f = 0, s = 0;
+  if (pressedDirs.has('up')) f += 1;
+  if (pressedDirs.has('down')) f -= 1;
+  if (pressedDirs.has('right')) s += 1;
+  if (pressedDirs.has('left')) s -= 1;
+  scene.setTouchMove(f, s);
+}
+for (const id of ['btnUp', 'btnDown', 'btnLeft', 'btnRight']) {
+  const el = $(id);
+  if (!el) continue;
+  const dir = el.dataset.dir;
+  el.addEventListener('pointerdown', (e) => { e.preventDefault(); pressedDirs.add(dir); applyTouchMove(); });
+  const release = () => { pressedDirs.delete(dir); applyTouchMove(); };
+  el.addEventListener('pointerup', release);
+  el.addEventListener('pointercancel', release);
+  el.addEventListener('pointerleave', release);
+}
+$('jumpBtn').addEventListener('click', () => scene.jump());
 window.addEventListener('beforeunload', save);
 window.addEventListener('pagehide', save);
 
@@ -689,8 +739,17 @@ window.addEventListener('pagehide', save);
 let last = performance.now();
 let acc = 0;
 let eventTimer = 30;   // seconds until the next random island event
+let raiderStealAcc = 0; // raider loot tick (seconds)
 function pickEventKind() {
   const r = Math.random();
+  if (state.day >= 3) {
+    // raiders join the mix from day 3 onward (a watchtower scares some of them off)
+    if (r < 0.30) {
+      if (has('watchtower') && Math.random() < 0.4) return 'gift';
+      return 'raider';
+    }
+    return r < 0.60 ? 'traveler' : r < 0.85 ? 'canoe' : 'gift';
+  }
   return r < 0.4 ? 'traveler' : r < 0.7 ? 'canoe' : 'gift';
 }
 function loop(now) {
@@ -704,11 +763,28 @@ function loop(now) {
     if (gain > 0) { state.food += gain; state.totalFood += gain; }
     // gods' blessing ticks down
     if (state.buffRemaining > 0) state.buffRemaining = Math.max(0, state.buffRemaining - dt);
-    // random island events drift in (travelers / canoes / gifts) — click to meet them
+    // random island events drift in (travelers / canoes / gifts / raiders) — click to meet them
     eventTimer -= dt;
     if (eventTimer <= 0) {
       eventTimer = 45 + Math.random() * 45;
-      if (scene.eventCount() < 3) scene.spawnEvent(pickEventKind());
+      const kind = pickEventKind();
+      const life = kind === 'raider' ? (has('warparty') ? 12 : 45) : 45;
+      if (scene.eventCount() < 3) scene.spawnEvent(kind, life);
+    }
+    // raiders loot while they're here — every 5s they make off with a share of your ʻai
+    if (scene.raiderCount() > 0) {
+      raiderStealAcc -= dt;
+      if (raiderStealAcc <= 0) {
+        raiderStealAcc = 5;
+        let theft = Math.max(50, Math.round(state.food * 0.06)) * scene.raiderCount();
+        if (has('palisade')) theft = Math.round(theft * 0.55);
+        const stolen = Math.min(state.food, theft);
+        if (stolen > 0) {
+          state.food -= stolen;
+          floatText('-' + fmt(stolen) + ' ʻai looted!', window.innerWidth * 0.5, window.innerHeight * 0.3);
+          if (state.food <= 0) goBroke();   // they took your last ʻai — you're broke
+        }
+      }
     }
   }
   scene.setTimeOfDay(state.timeOfDay);   // repaint sky/sun/stars/lights/ocean

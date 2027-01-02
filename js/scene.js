@@ -351,7 +351,7 @@ export function createScene(canvas, opts = {}) {
     const bird = makeBird();
     Object.assign(bird.userData, {
       angle: Math.random() * Math.PI * 2,
-      radius: 5 + Math.random() * 13,
+      orbitFrac: 0.30 + Math.random() * 0.55,   // orbit tracks the island as it grows
       speed: 0.12 + Math.random() * 0.14,
       altitude: 5.5 + Math.random() * 4,
       flapPhase: Math.random() * Math.PI * 2,
@@ -384,6 +384,9 @@ export function createScene(canvas, opts = {}) {
   const keys = {};
   window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === ' ' && !e.repeat) triggerJump(); });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
+  // virtual d-pad input (touch devices) — merges with keyboard movement
+  const touchMove = { f: 0, s: 0 };
+  function setTouchMove(f, s) { touchMove.f = f; touchMove.s = s; }
   let charBobT = 0;
   let jumpT = -1;                    // >= 0 while airborne (space-bar jump)
   const JUMP_DUR = 0.55, JUMP_H = 1.5;
@@ -406,10 +409,13 @@ export function createScene(canvas, opts = {}) {
     if (keys['s'] || keys['arrowdown']) _move.sub(_look);        // back (toward the camera)
     if (keys['d'] || keys['arrowright']) _move.add(_right);      // strafe right
     if (keys['a'] || keys['arrowleft']) _move.sub(_right);       // strafe left
+    _move.addScaledVector(_look, touchMove.f);                   // virtual d-pad (touch)
+    _move.addScaledVector(_right, touchMove.s);
 
     if (_move.lengthSq() > 1e-6) {
       _move.normalize();
-      const speed = 5.5 * dt;
+      const running = !!keys['shift'];                 // hold Shift to run
+      const speed = (running ? 9.5 : 5.5) * dt;
       let nx = character.position.x + _move.x * speed;
       let nz = character.position.z + _move.z * speed;
       const d = Math.hypot(nx, nz), maxR = islandRadius - 1.5;
@@ -424,7 +430,7 @@ export function createScene(canvas, opts = {}) {
       if (k >= 1) { jumpT = -1; character.position.y = 0; }
       else character.position.y = Math.sin(Math.PI * Math.min(1, k)) * JUMP_H;
     } else if (_move.lengthSq() > 1e-6) {
-      charBobT += dt * 9;
+      charBobT += dt * (keys['shift'] ? 14 : 9);       // faster bob when running
       character.position.y = Math.abs(Math.sin(charBobT)) * 0.10;
     } else {
       character.position.y *= 0.85;
@@ -616,6 +622,14 @@ export function createScene(canvas, opts = {}) {
     } else if (kind === 'canoe') {
       const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 0.7), new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 })); hull.position.y = 0.2; g.add(hull);
       const cargo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.7 })); cargo.position.y = 0.52; g.add(cargo);
+    } else if (kind === 'raider') {
+      const skin = new THREE.MeshStandardMaterial({ color: 0x7a4a2a, roughness: 0.8 });
+      const tunic = new THREE.MeshStandardMaterial({ color: 0x8a1a1a, roughness: 0.9 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), skin); head.position.y = 0.85; g.add(head);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.45, 10), tunic); torso.position.y = 0.55; g.add(torso);
+      const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.45, 10), tunic); skirt.position.y = 0.24; g.add(skirt);
+      const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 1.5, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.6 })); spear.position.set(0.24, 1.0, 0); spear.rotation.z = 0.2; g.add(spear);
+      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.05, 0.18, 6), new THREE.MeshStandardMaterial({ color: 0xd9d9d9, metalness: 0.6, roughness: 0.3 })); tip.position.set(0.39, 1.72, 0); g.add(tip);
     } else { // gift
       const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), new THREE.MeshStandardMaterial({ color: 0xff6fb0, roughness: 0.7 })); box.position.y = 0.28; g.add(box);
       const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.62), new THREE.MeshStandardMaterial({ color: 0xffd24a, roughness: 0.6 })); ribbon.position.y = 0.28; g.add(ribbon);
@@ -625,11 +639,12 @@ export function createScene(canvas, opts = {}) {
     g.traverse(o => { if (o.isMesh) o.castShadow = true; });
     return g;
   }
-  function spawnEvent(kind) {
+  function spawnEvent(kind, life = 45) {
     let x = 0, z = 0, ok = false;
     for (let tries = 0; tries < 25 && !ok; tries++) {
       const a = Math.random() * Math.PI * 2;
-      const r = 3 + Math.random() * Math.max(2, islandRadius - 5);
+      // visitors wash up along the shore — and the shore moves out as the island grows
+      const r = Math.max(3, islandRadius - 2 - Math.random() * 4);
       x = Math.cos(a) * r; z = Math.sin(a) * r;
       ok = true;
       for (const b of blockedSpots) if (Math.hypot(x - b.x, z - b.z) < b.r + 2) { ok = false; break; }
@@ -638,6 +653,7 @@ export function createScene(canvas, opts = {}) {
     const g = makeEventMarker(kind, x, z);
     g.userData.isEvent = true;
     g.userData.kind = kind;
+    if (kind === 'raider') g.userData.life = life;   // raiders loot, then leave on their own
     scene.add(g);
     eventMarkers.push(g);
   }
@@ -647,6 +663,12 @@ export function createScene(canvas, opts = {}) {
     scene.remove(mesh);
   }
   function eventCount() { return eventMarkers.length; }
+  function raiderCount() { return eventMarkers.filter(m => m.userData.kind === 'raider').length; }
+  function clearRaiders() {
+    for (let i = eventMarkers.length - 1; i >= 0; i--) {
+      if (eventMarkers[i].userData.kind === 'raider') removeEvent(eventMarkers[i]);
+    }
+  }
 
   // --- placement (ghost preview) ---------------------------------------------
   let placementType = null, ghost = null, ghostValid = false;
@@ -880,11 +902,21 @@ export function createScene(canvas, opts = {}) {
       const u = bird.userData;
       u.angle += u.speed * dt;
       const a = u.angle;
-      bird.position.set(Math.cos(a) * u.radius, u.altitude + Math.sin(t * 0.8 + u.flapPhase) * 0.5, Math.sin(a) * u.radius);
+      const r = Math.max(4, islandRadius * u.orbitFrac);   // birds circle over the (growing) island
+      bird.position.set(Math.cos(a) * r, u.altitude + Math.sin(t * 0.8 + u.flapPhase) * 0.5, Math.sin(a) * r);
       bird.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
       const flap = Math.sin(t * u.flapSpeed + u.flapPhase) * 0.5;
       u.wings[0].rotation.z = flap;
       u.wings[1].rotation.z = -flap;
+    }
+
+    // raiders loot the island, then sail away on their own when their life runs out
+    for (let i = eventMarkers.length - 1; i >= 0; i--) {
+      const m = eventMarkers[i];
+      if (m.userData.kind === 'raider') {
+        m.userData.life -= dt;
+        if (m.userData.life <= 0) removeEvent(m);
+      }
     }
 
     // particles
@@ -916,7 +948,8 @@ export function createScene(canvas, opts = {}) {
     growIsland, bloomFlowers, addGrove,
     syncWorkers,
     setTimeOfDay,
-    spawnEvent, eventCount,
+    spawnEvent, eventCount, raiderCount, clearRaiders,
+    setTouchMove, jump: () => triggerJump(),
     getIslandRadius: () => islandRadius,
   };
 }

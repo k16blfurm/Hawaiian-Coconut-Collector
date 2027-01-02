@@ -30,7 +30,11 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
 - 🎁 **Random events** — travelers, drifting canoes, and gifts wash ashore; meet them
   to gain workers or collect ʻai.
 - 🎲 **Pray to the gods** — offer ʻai for a blessing, a payout, or (sometimes) nothing.
-- 🏆 **An endgame** — gather 10M lifetime ʻai to "win" (then keep playing).
+- ⚔️ **Raiders & defense** — from day 3, raiders wash ashore and loot your ʻai every
+  few seconds. Click them to drive them off, or invest in Watchtowers, Palisade
+  Walls, and a War Party. Lose your last ʻai and you go broke — but you can rise again.
+- 🏆 **An endgame** — gather 100M lifetime ʻai to "win" (then keep playing).
+- 📱 **Mobile-friendly** — touch screens get a d-pad + Jump button and a reflowed layout.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
   global blessings (Chief's Blessing, Sacred Grove).
 - 💾 **Auto-save** — progress is stored in your browser and restored on reload.
@@ -51,14 +55,16 @@ then open <http://localhost:8734> in your browser.
 | Input | Action |
 | --- | --- |
 | **W A S D** / arrows | Walk (relative to where the camera looks) |
+| **Shift (hold)** | Run — about 1.7× faster |
 | **Space** | Jump |
 | **Click your character** | Forage ʻai by hand |
 | **Click a building** | Hand-harvest from it |
-| **Click a traveler / canoe / gift** | Meet it — join a crew or collect ʻai |
+| **Click a traveler / canoe / gift / raider** | Meet it — join a crew, collect ʻai, or drive off raiders |
 | **Drag** | Orbit the camera |
 | **Scroll** | Zoom in / out |
 | **🎲 Pray** | Offer ʻai to the gods for a blessing or payout |
 | **☰ Menu** | Upgrade tree, pause, reset |
+| **On touch screens** | A d-pad + Jump button appear automatically |
 
 ## The loop
 

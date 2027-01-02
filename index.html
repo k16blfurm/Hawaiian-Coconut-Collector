@@ -35,6 +35,15 @@
   <div id="placeHint"></div>
   <button id="menuBtn">☰ Menu</button>
   <button id="prayBtn" title="Offer ʻai to the gods for a blessing or a payout">🎲 Pray</button>
+  <div id="touchControls">
+    <div id="dpad">
+      <button class="dpad-btn" id="btnUp" data-dir="up" aria-label="walk forward">▲</button>
+      <button class="dpad-btn" id="btnLeft" data-dir="left" aria-label="strafe left">◀</button>
+      <button class="dpad-btn" id="btnRight" data-dir="right" aria-label="strafe right">▶</button>
+      <button class="dpad-btn" id="btnDown" data-dir="down" aria-label="walk back">▼</button>
+    </div>
+    <button id="jumpBtn" aria-label="jump">⬆ Jump</button>
+  </div>
   <div id="menuOverlay">
     <div id="menuBackdrop"></div>
     <div class="menu-card menu-modal">
@@ -58,6 +67,14 @@
       <p>Your island has become a thriving Hawaiian powerhouse.</p>
       <p id="victoryStats" class="victory-stats"></p>
       <button id="victoryCloseBtn">Keep playing</button>
+    </div>
+  </div>
+  <div id="brokeBanner">
+    <div class="victory-card broke-card">
+      <h1>💀 Looted broke!</h1>
+      <p>The raiders made off with your last ʻai. Your story ends here… or does it?</p>
+      <p id="brokeStats" class="victory-stats"></p>
+      <button id="riseAgainBtn">Rise again</button>
     </div>
   </div>
 

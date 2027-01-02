@@ -7,6 +7,41 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.2.0] — 2027-01-01
+
+The *defense & mobile* release. Raiders raise the stakes, a defense tree answers
+them, Shift makes you fast, the numbers go up forever, and the game now works on
+phones.
+
+### Added
+
+- **Raiders.** From day 3, armed raiders wash ashore and loot your ʻai every 5
+  seconds while they're here. Click them to drive them off. If they take your last
+  ʻai you go **broke** — the run ends, but a "Rise again" button starts you fresh.
+- **Defense tech tree.** Watchtower (*Hale Kīʻi*, 250K) — raiders 40% less likely
+  to come · Palisade Walls (*Pā*, 600K) — theft reduced 45% · War Party (*Lawaiʻa*,
+  1.5M) — raiders driven off within 12s of landing.
+- **Run.** Hold Shift to move ~1.7× faster, with a matching hurry-bob.
+- **Mobile support.** On touch screens a virtual d-pad + Jump button appear
+  automatically, `touch-action` is set so dragging orbits the camera on touch, and
+  the HUD / panel / menu reflow for small screens (≤768px). Tapping a building row
+  twice now cancels placement — handy without a right-click.
+
+### Changed
+
+- **Bigger numbers, no ceiling.** The ʻai display now runs K → M → B → T → Qa → Qi
+  → Sx → Sp → Oc → No → Dc (10³³), then switches to scientific notation, so
+  late-game values never wrap or cap.
+- **Endgame raised** to 100M lifetime ʻai (from 10M) — the real finish line.
+- **Visitors land on the shore.** Travelers, canoes, gifts, and raiders now wash up
+  along the island's edge instead of anywhere on it, and that edge — plus the birds'
+  circling path — moves outward as you expand the island.
+
+### Fixed
+
+- **Number formatting at exact power boundaries** — e.g. 10³³ used to render
+  "1000No"; it now correctly reads "1Dc".
+
 ## [1.1.0] — 2027-01-01
 
 The *living island* release. The island came alive — boats, birds, travelers, and
