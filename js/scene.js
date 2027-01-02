@@ -206,6 +206,8 @@ export function createScene(canvas, opts = {}) {
     islandRadius += amount;
     grass.geometry.dispose();
     grass.geometry = new THREE.CircleGeometry(islandRadius, 64);
+    sand.geometry.dispose();
+    sand.geometry = new THREE.CircleGeometry(islandRadius + 10, 64); // sand ring tracks the island so water never shows beneath it
   }
 
   // --- distant hills / volcano ------------------------------------------------
@@ -255,25 +257,25 @@ export function createScene(canvas, opts = {}) {
     g.position.set(x, 0, z);
     scene.add(g); return g;
   }
-  // a few background palms
-  addPalm(-15, 9, 1.2); addPalm(17, -7, 1.0); addPalm(-9, -17, 1.4); addPalm(12, 14, 0.9);
+  // (island starts clear — palms come from placed buildings & the sacred grove)
 
   // --- rocks & coral (base decorations, colorful + prominent) ------------------
+  const blockedSpots = [];  // decorations that block building placement (rocks & coral)
   const rockMat = new THREE.MeshStandardMaterial({ color: 0x9a9a94, roughness: 1 });
   function rock(x, z, s) {
     const m = new THREE.Mesh(new THREE.IcosahedronGeometry(s, 1), rockMat);
     m.position.set(x, s * 0.5, z);
     m.rotation.set(Math.random(), Math.random(), Math.random());
     m.castShadow = true; m.receiveShadow = true;
-    scene.add(m); return m;
+    scene.add(m); blockedSpots.push({ x, z, r: s }); return m;
   }
   rock(-24, 12, 1.8); rock(22, 8, 1.4); rock(-16, -18, 2.0); rock(18, -16, 1.2); rock(4, 22, 1.5);
   const coralMat = new THREE.MeshStandardMaterial({ color: 0xff7a6a, roughness: 0.8 });
   function coral(x, z, s) {
     const m = new THREE.Mesh(new THREE.SphereGeometry(s, 10, 10), coralMat);
     m.position.set(x, s * 0.4, z); m.scale.y = 0.8;
-    m.castShadow = true;
-    scene.add(m); return m;
+    m.castShadow = true; m.receiveShadow = true;
+    scene.add(m); blockedSpots.push({ x, z, r: s }); return m;
   }
   coral(-28, 4, 1.0); coral(28, 0, 0.9); coral(8, 27, 1.1); coral(-6, -26, 0.8);
 
@@ -305,6 +307,59 @@ export function createScene(canvas, opts = {}) {
     groveGroup.add(marker);
   }
 
+  // --- ambient life: NPC boats sailing the ocean + birds circling the island ---
+  // (pure decoration — makes the world feel alive; never blocks clicks)
+  const boatHullMat = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 });
+  const boatSailMat = new THREE.MeshStandardMaterial({ color: 0xf0e6d0, side: THREE.DoubleSide, roughness: 0.9 });
+  function makeBoat() {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.35, 0.8), boatHullMat);
+    hull.position.y = 0.18; g.add(hull);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 1.4, 6), boatSailMat);
+    mast.position.y = 0.95; g.add(mast);
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.1), boatSailMat);
+    sail.position.set(0.3, 0.95, 0); g.add(sail);
+    return g;
+  }
+  const boats = [];
+  for (let i = 0; i < 3; i++) {
+    const b = makeBoat();
+    b.userData = {
+      angle: (i / 3) * Math.PI * 2 + Math.random() * 1.5,
+      offset: 11 + (i % 2) * 6,            // distance beyond the island edge
+      speed: 0.05 + (i % 3) * 0.02,        // radians per second
+      bobPhase: Math.random() * Math.PI * 2,
+    };
+    scene.add(b); boats.push(b);
+  }
+
+  const birdBodyMat = new THREE.MeshStandardMaterial({ color: 0x2a2a2a, roughness: 0.8 });
+  const birdWingMat = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, roughness: 0.8, side: THREE.DoubleSide });
+  function makeBird() {
+    const g = new THREE.Group();
+    const body = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.55, 8), birdBodyMat);
+    body.rotation.x = Math.PI / 2;          // point forward (+z)
+    g.add(body);
+    const wingGeo = new THREE.PlaneGeometry(0.85, 0.3);
+    const wingL = new THREE.Mesh(wingGeo, birdWingMat); wingL.position.set(-0.42, 0, 0); g.add(wingL);
+    const wingR = new THREE.Mesh(wingGeo, birdWingMat); wingR.position.set(0.42, 0, 0); g.add(wingR);
+    g.userData.wings = [wingL, wingR];
+    return g;
+  }
+  const birds = [];
+  for (let i = 0; i < 5; i++) {
+    const bird = makeBird();
+    Object.assign(bird.userData, {
+      angle: Math.random() * Math.PI * 2,
+      radius: 5 + Math.random() * 13,
+      speed: 0.12 + Math.random() * 0.14,
+      altitude: 5.5 + Math.random() * 4,
+      flapPhase: Math.random() * Math.PI * 2,
+      flapSpeed: 7 + Math.random() * 5,
+    });
+    scene.add(bird); birds.push(bird);
+  }
+
   // --- player character (replaces the harvest orb) ----------------------------
   // A little low-poly islander. Walk with WASD / arrow keys; the camera follows you.
   const character = new THREE.Group();
@@ -327,9 +382,12 @@ export function createScene(canvas, opts = {}) {
   // movement state (WASD / arrows) — relative to where the camera is looking,
   // so "forward" always means away from the camera, whatever the orbit angle.
   const keys = {};
-  window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; });
+  window.addEventListener('keydown', (e) => { keys[e.key.toLowerCase()] = true; if (e.key === ' ' && !e.repeat) triggerJump(); });
   window.addEventListener('keyup', (e) => { keys[e.key.toLowerCase()] = false; });
   let charBobT = 0;
+  let jumpT = -1;                    // >= 0 while airborne (space-bar jump)
+  const JUMP_DUR = 0.55, JUMP_H = 1.5;
+  function triggerJump() { if (jumpT < 0) jumpT = 0; }
   const _ct = new THREE.Vector3();
   const _look = new THREE.Vector3();   // camera's horizontal facing
   const _right = new THREE.Vector3();  // camera's horizontal right
@@ -358,6 +416,14 @@ export function createScene(canvas, opts = {}) {
       if (d > maxR) { nx *= maxR / d; nz *= maxR / d; }
       character.position.x = nx; character.position.z = nz;
       character.rotation.y = Math.atan2(_move.x, _move.z);
+    }
+    // vertical: jump arc (space) wins; else walk-bob; else settle to the ground
+    if (jumpT >= 0) {
+      jumpT += dt;
+      const k = jumpT / JUMP_DUR;
+      if (k >= 1) { jumpT = -1; character.position.y = 0; }
+      else character.position.y = Math.sin(Math.PI * Math.min(1, k)) * JUMP_H;
+    } else if (_move.lengthSq() > 1e-6) {
       charBobT += dt * 9;
       character.position.y = Math.abs(Math.sin(charBobT)) * 0.10;
     } else {
@@ -533,6 +599,55 @@ export function createScene(canvas, opts = {}) {
   }
   function addBuilding(type, instant = false) { return addBuildingAt(type, nextSlot(), instant); }
 
+  // --- random island events (travelers / drifting canoes / gifts) -------------
+  // They wash up at a random spot on the island; the player walks over and clicks
+  // to meet them (a traveler joins a crew or works free; a canoe/gift gives ʻai).
+  const eventMarkers = [];
+  function makeEventMarker(kind, x, z) {
+    const g = new THREE.Group();
+    if (kind === 'traveler') {
+      const skin = new THREE.MeshStandardMaterial({ color: 0x9a6a4a, roughness: 0.8 });
+      const shirt = new THREE.MeshStandardMaterial({ color: 0x4aa3d9, roughness: 0.9 });
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), skin); head.position.y = 0.85; g.add(head);
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.45, 10), shirt); torso.position.y = 0.55; g.add(torso);
+      const skirt = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.45, 10), shirt); skirt.position.y = 0.24; g.add(skirt);
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.1, 6), new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.6 })); staff.position.set(0.22, 0.95, 0); g.add(staff);
+      const flag = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.22), new THREE.MeshStandardMaterial({ color: 0xffd24a, side: THREE.DoubleSide })); flag.position.set(0.37, 1.35, 0); g.add(flag);
+    } else if (kind === 'canoe') {
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.4, 0.7), new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 })); hull.position.y = 0.2; g.add(hull);
+      const cargo = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.7 })); cargo.position.y = 0.52; g.add(cargo);
+    } else { // gift
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.5, 0.6), new THREE.MeshStandardMaterial({ color: 0xff6fb0, roughness: 0.7 })); box.position.y = 0.28; g.add(box);
+      const ribbon = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.52, 0.62), new THREE.MeshStandardMaterial({ color: 0xffd24a, roughness: 0.6 })); ribbon.position.y = 0.28; g.add(ribbon);
+      const bow = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), new THREE.MeshStandardMaterial({ color: 0xffd24a })); bow.position.y = 0.56; g.add(bow);
+    }
+    g.position.set(x, 0, z);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+    return g;
+  }
+  function spawnEvent(kind) {
+    let x = 0, z = 0, ok = false;
+    for (let tries = 0; tries < 25 && !ok; tries++) {
+      const a = Math.random() * Math.PI * 2;
+      const r = 3 + Math.random() * Math.max(2, islandRadius - 5);
+      x = Math.cos(a) * r; z = Math.sin(a) * r;
+      ok = true;
+      for (const b of blockedSpots) if (Math.hypot(x - b.x, z - b.z) < b.r + 2) { ok = false; break; }
+      if (ok) for (const q of placedPositions) if (q.distanceTo(new THREE.Vector3(x, 0, z)) < 4.5) { ok = false; break; }
+    }
+    const g = makeEventMarker(kind, x, z);
+    g.userData.isEvent = true;
+    g.userData.kind = kind;
+    scene.add(g);
+    eventMarkers.push(g);
+  }
+  function removeEvent(mesh) {
+    const i = eventMarkers.indexOf(mesh);
+    if (i >= 0) eventMarkers.splice(i, 1);
+    scene.remove(mesh);
+  }
+  function eventCount() { return eventMarkers.length; }
+
   // --- placement (ghost preview) ---------------------------------------------
   let placementType = null, ghost = null, ghostValid = false;
   function makeGhost(type) {
@@ -579,6 +694,7 @@ export function createScene(canvas, opts = {}) {
       const dCenter = Math.hypot(p.x, p.z);
       let overlap = false;
       for (const q of placedPositions) if (q.distanceTo(new THREE.Vector3(p.x, 0, p.z)) < 4) { overlap = true; break; }
+      if (!overlap) for (const b of blockedSpots) if (Math.hypot(p.x - b.x, p.z - b.z) < b.r + 3) { overlap = true; break; }
       ghostValid = (dCenter > 4.5) && (dCenter < islandRadius - 1.5) && !overlap;
       ghost.visible = true;
       ghost.position.set(p.x, 0, p.z);
@@ -645,13 +761,14 @@ export function createScene(canvas, opts = {}) {
       for (const g of buildingGroups) g.updateMatrixWorld(); // renders may lag; keep matrices fresh
       pointer.set((e.clientX / window.innerWidth) * 2 - 1, -(e.clientY / window.innerHeight) * 2 + 1);
       raycaster.setFromCamera(pointer, camera);
-      const hits = raycaster.intersectObjects([character].concat(buildingGroups), true);
+      const hits = raycaster.intersectObjects([character].concat(buildingGroups).concat(eventMarkers), true);
       if (hits.length) {
         let obj = hits[0].object;
-        let kind = null, type = null;
+        let kind = null, type = null, evKind = null;
         while (obj) {
           if (obj.userData.type) { kind = 'building'; type = obj.userData.type; break; }
           if (obj.userData.isCharacter) { kind = 'character'; break; }
+          if (obj.userData.isEvent) { kind = 'event'; evKind = obj.userData.kind; break; }
           obj = obj.parent;
         }
         if (kind === 'character') {
@@ -660,6 +777,10 @@ export function createScene(canvas, opts = {}) {
         } else if (kind === 'building') {
           burst(obj.position.clone().add(new THREE.Vector3(0, 1.2, 0)));
           if (opts.onBuildingClick) opts.onBuildingClick(type, e.clientX, e.clientY);
+        } else if (kind === 'event') {
+          burst(obj.position.clone().add(new THREE.Vector3(0, 1.0, 0)));
+          removeEvent(obj);
+          if (opts.onEventClick) opts.onEventClick(evKind, e.clientX, e.clientY);
         }
       }
     }
@@ -692,10 +813,10 @@ export function createScene(canvas, opts = {}) {
   // game.js owns the clock and calls this each frame; it repaints sky, sun, stars,
   // lights and ocean. This is the foundation the survival mechanics will hang off.
   const sstep = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); };
-  const SKY_TOP = [[0.02,0.04,0.10],[0.32,0.26,0.42],[0.20,0.42,0.78]]; // night, twilight, day
-  const SKY_MID = [[0.04,0.07,0.16],[0.52,0.42,0.48],[0.45,0.62,0.86]];
-  const SKY_HOR = [[0.07,0.09,0.20],[1.00,0.56,0.36],[0.98,0.78,0.58]];
-  const SUN_COL = [[0.55,0.62,0.90],[1.00,0.62,0.45],[1.00,0.93,0.80]];
+  const SKY_TOP = [[0.09,0.12,0.22],[0.32,0.26,0.42],[0.20,0.42,0.78]]; // night, twilight, day
+  const SKY_MID = [[0.12,0.15,0.28],[0.52,0.42,0.48],[0.45,0.62,0.86]];
+  const SKY_HOR = [[0.16,0.18,0.32],[1.00,0.56,0.36],[0.98,0.78,0.58]];
+  const SUN_COL = [[0.62,0.68,0.92],[1.00,0.62,0.45],[1.00,0.93,0.80]];
   const _sd = new THREE.Vector3();
   function blend3(pal, wN, wT, wD) {
     return [wN*pal[0][0] + wT*pal[1][0] + wD*pal[2][0],
@@ -707,7 +828,7 @@ export function createScene(canvas, opts = {}) {
     const wN = 1 - sstep(-0.2, 0.15, sunElev);
     const wD = sstep(0.15, 0.55, sunElev);
     const wT = Math.max(0, 1 - wN - wD);
-    const daylight = wD + wT * 0.6;
+    const daylight = wD + wT * 0.6 + wN * 0.25; // small floor so night isn't pitch black
     // sky gradient, sun, stars
     const top = blend3(SKY_TOP, wN, wT, wD), mid = blend3(SKY_MID, wN, wT, wD), hor = blend3(SKY_HOR, wN, wT, wD);
     skyMat.uniforms.uTop.value.set(top[0], top[1], top[2]);
@@ -723,12 +844,12 @@ export function createScene(canvas, opts = {}) {
     // ocean
     waterMat.uniforms.uDaylight.value = daylight;
     // lights — bright warm day, orange dawn/dusk, dim cool night
-    sun.intensity = wN * 0.35 + wT * 1.3 + wD * 2.2;
+    sun.intensity = wN * 0.55 + wT * 1.3 + wD * 2.2;
     sun.color.setRGB(sunCol[0], sunCol[1], sunCol[2]);
     const hc = blend3(SKY_MID, wN, wT, wD);
-    hemi.intensity = wN * 0.30 + wT * 0.55 + wD * 0.85;
+    hemi.intensity = wN * 0.50 + wT * 0.55 + wD * 0.85;
     hemi.color.setRGB(hc[0], hc[1], hc[2]);
-    fill.intensity = 0.15 + wD * 0.35;
+    fill.intensity = 0.28 + wD * 0.35;
   }
 
   // --- frame -------------------------------------------------------------------
@@ -745,6 +866,25 @@ export function createScene(canvas, opts = {}) {
     for (const w of workerFigures) {
       const s = Math.sin(t * 2.5 + w.mesh.userData.phase);
       w.mesh.position.y = Math.abs(s) * 0.12;
+    }
+
+    // NPC boats sail the ocean around the island; birds circle above it (flapping)
+    for (const b of boats) {
+      const u = b.userData;
+      u.angle += u.speed * dt;
+      const r = islandRadius + u.offset, a = u.angle;
+      b.position.set(Math.cos(a) * r, -1.0 + Math.sin(t * 1.3 + u.bobPhase) * 0.15, Math.sin(a) * r);
+      b.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));   // face the direction of travel
+    }
+    for (const bird of birds) {
+      const u = bird.userData;
+      u.angle += u.speed * dt;
+      const a = u.angle;
+      bird.position.set(Math.cos(a) * u.radius, u.altitude + Math.sin(t * 0.8 + u.flapPhase) * 0.5, Math.sin(a) * u.radius);
+      bird.rotation.y = Math.atan2(-Math.sin(a), Math.cos(a));
+      const flap = Math.sin(t * u.flapSpeed + u.flapPhase) * 0.5;
+      u.wings[0].rotation.z = flap;
+      u.wings[1].rotation.z = -flap;
     }
 
     // particles
@@ -776,6 +916,7 @@ export function createScene(canvas, opts = {}) {
     growIsland, bloomFlowers, addGrove,
     syncWorkers,
     setTimeOfDay,
+    spawnEvent, eventCount,
     getIslandRadius: () => islandRadius,
   };
 }

@@ -7,6 +7,49 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.1.0] — 2027-01-01
+
+The *living island* release. The island came alive — boats, birds, travelers, and
+gifts — you can gamble ʻai with the gods, jump, and there's an endgame to work toward.
+
+### Added
+
+- **Random island events.** Travelers, drifting canoes, and gifts wash ashore every
+  ~45–90s (up to 3 at a time). Walk over and click to meet them: a traveler joins the
+  building with the most open worker slots — or, if there are none, works the land
+  free (+5% ʻai each). A canoe brings a bounty of ʻai that scales with how far you've
+  expanded your island (from ~1,000 up toward ~1,000,000), and gifts bring a smaller
+  stash.
+- **Pray to the gods.** A 🎲 Pray button lets you sacrifice ʻai (an offering of about
+  30 seconds of production) for a roll of the dice: 35% a 3× payout, 30% a 1.5×
+  payout, 25% a temporary ×1.5 "blessed" multiplier for 90 seconds, and 10% the gods
+  stay silent and keep your offering.
+- **Endgame.** Gather 10,000,000 lifetime ʻai and a victory banner celebrates your
+  thriving island (with your stats) — then you can keep playing.
+- **Jump.** Press Space to hop.
+- **A living world.** NPC boats sail the ocean around the island and birds circle
+  overhead, flapping as they go.
+- **Three new global upgrades.** Feast, Guardian (×1.2 ʻai), and Ancestral Wisdom
+  (×1.3 ʻai) join the blessing tier of the tech tree.
+- **Play-it-live link** to the GitHub Pages build in the README.
+
+### Changed
+
+- **Day/night retuned** to a long ~10-minute day and a short ~1-minute night, and
+  **night is brighter** — lifted sky palette, a daylight floor, and stronger lights so
+  the island stays playable after dark.
+- **The four default background palms are gone**; the island starts clear and palms
+  come only from what you place (and the Sacred Grove).
+- The upgrade tree canvas grew to fit the new blessing nodes.
+
+### Fixed
+
+- **Rocks and coral now block placement.** You can no longer build on the island's
+  rocks / coral patches (they were purely decorative before).
+- **The sand ring grows with the island.** Previously, once the island outgrew the
+  fixed sand disk you could see water *under* the island; the sand now tracks the
+  island's radius so the shoreline always covers it.
+
 ## [1.0.0] — 2027-01-01
 
 The *automation & tools* release. Upgrades became gear you actually use, workers

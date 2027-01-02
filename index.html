@@ -34,6 +34,7 @@
 
   <div id="placeHint"></div>
   <button id="menuBtn">☰ Menu</button>
+  <button id="prayBtn" title="Offer ʻai to the gods for a blessing or a payout">🎲 Pray</button>
   <div id="menuOverlay">
     <div id="menuBackdrop"></div>
     <div class="menu-card menu-modal">
@@ -46,11 +47,19 @@
         <button id="resetBtn" class="danger">Reset progress</button>
       </div>
       <h2>Upgrades <span class="tag">tap a node to buy · hover to learn</span></h2>
-      <svg id="tree" viewBox="0 0 460 480" aria-label="upgrade tree"></svg>
+      <svg id="tree" viewBox="0 0 460 640" aria-label="upgrade tree"></svg>
       <div id="nodeInfo" class="node-info"></div>
     </div>
   </div>
   <div id="pausedBanner">Paused</div>
+  <div id="victoryBanner">
+    <div class="victory-card">
+      <h1>🏆 Majestic — you did it!</h1>
+      <p>Your island has become a thriving Hawaiian powerhouse.</p>
+      <p id="victoryStats" class="victory-stats"></p>
+      <button id="victoryCloseBtn">Keep playing</button>
+    </div>
+  </div>
 
   <script type="module" src="js/game.js"></script>
 </body>

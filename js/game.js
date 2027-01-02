@@ -28,7 +28,14 @@ const BUILDINGS = [
 const COST_GROWTH = 1.15;
 const WORKER_GROWTH = 1.4;
 const EXPAND_BASE = 600, EXPAND_GROWTH = 1.7, EXPAND_RADIUS = 4, EXPAND_BOOST = 1.05;
-const DAY_LENGTH_SECONDS = 120;   // real seconds per in-game day (tunable)
+// day/night clock — a long pleasant day and a short night. timeOfDay phase:
+// night = [0.85,1) ∪ [0,0.20); day = [0.20,0.85). Piecewise speeds so the day
+// lasts ~10 min and the night ~1 min.
+const DAY_SECONDS = 600, NIGHT_SECONDS = 60;
+const DAY_FRACTION = 0.65, NIGHT_FRACTION = 0.35;
+const DAY_SPEED = DAY_FRACTION / DAY_SECONDS;
+const NIGHT_SPEED = NIGHT_FRACTION / NIGHT_SECONDS;
+function isNight(t) { return t < 0.20 || t >= 0.85; }
 
 // --- tiered tools (upgrade repeatedly; each tier boosts its resource's yield) --
 // A tool has 4 tiers. Buying tier N multiplies its target resources' worker
@@ -71,7 +78,7 @@ const TOOLS = [
 // --- upgrade tech-tree (hub + branches with dependencies) ---------------------
 // Node kinds: a TOOL node (tiered, upgrade repeatedly), 'global' blessings, the
 // repeatable 'expand', and the hub. x/y are layout coords in the SVG viewBox
-// (0 0 460 480); hub at center.
+// (0 0 460 640); hub at center.
 const TREE = [
   { id: 'hub', hub: true, name: 'ʻĀina', x: 230, y: 260 },
 
@@ -86,6 +93,12 @@ const TREE = [
     desc: 'All workers +25% ʻai.', x: 230, y: 400 },
   { id: 'grove', name: 'Sacred Grove', haw: 'Ulu', cost: 150000, parent: 'chief',
     fx: 'grove', desc: 'All workers +25% ʻai; a sacred grove rises.', x: 380, y: 400 },
+  { id: 'feast', name: 'Feast Day', haw: 'ʻAha ʻAi', cost: 400000, parent: 'chief',
+    desc: 'All workers +20% ʻai.', x: 230, y: 480 },
+  { id: 'guardian', name: 'Guardian Tides', cost: 900000, parent: 'feast',
+    desc: 'All workers +20% ʻai.', x: 360, y: 540 },
+  { id: 'ancestral', name: 'Ancestral Light', cost: 2000000, parent: 'guardian',
+    desc: 'All workers +30% ʻai.', x: 230, y: 600 },
 
   // island growth (repeatable)
   { id: 'expand', name: 'Expand Island', haw: 'Hoʻanaʻa', repeatable: true, parent: 'hub',
@@ -113,6 +126,9 @@ const state = {
   placements: [], // { type, x, z }
   timeOfDay: 0.30, // 0 = midnight, 0.25 = sunrise, 0.5 = noon, 0.75 = sunset
   day: 1,
+  freeWorkers: 0,   // travelers with no open slot become free workers (+5% ʻai each)
+  buffRemaining: 0, // seconds left of a temporary ×1.5 "blessed" multiplier
+  won: false,       // endgame reached (lifetime ʻai milestone)
 };
 BUILDINGS.forEach(b => { state.owned[b.id] = 0; state.workers[b.id] = 0; });
 
@@ -139,6 +155,11 @@ function globalMult() {
   let m = 1;
   if (has('chief')) m *= 1.25;
   if (has('grove')) m *= 1.25;
+  if (has('feast')) m *= 1.2;
+  if (has('guardian')) m *= 1.2;
+  if (has('ancestral')) m *= 1.3;
+  m *= 1 + (state.freeWorkers || 0) * 0.05;  // travelers with no open slot: +5% each
+  if (state.buffRemaining > 0) m *= 1.5;      // temporary blessing from the gods
   m *= Math.pow(EXPAND_BOOST, state.islandExpands); // each island expansion: +5% ʻai
   return m;
 }
@@ -186,6 +207,7 @@ function save() {
       owned: state.owned, workers: state.workers,
       upgrades: state.upgrades, tools: state.tools, islandExpands: state.islandExpands, placements: state.placements,
       timeOfDay: state.timeOfDay, day: state.day,
+      freeWorkers: state.freeWorkers, buffRemaining: state.buffRemaining, won: state.won,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (e) { /* storage unavailable — game keeps running */ }
@@ -207,6 +229,9 @@ function load() {
     // day/night clock defaults (older saves won't have these)
     if (typeof state.timeOfDay !== 'number' || state.timeOfDay < 0 || state.timeOfDay >= 1) state.timeOfDay = 0.30;
     if (typeof state.day !== 'number' || state.day < 1) state.day = 1;
+    if (typeof state.freeWorkers !== 'number' || state.freeWorkers < 0) state.freeWorkers = 0;
+    if (typeof state.buffRemaining !== 'number' || state.buffRemaining < 0) state.buffRemaining = 0;
+    if (typeof state.won !== 'boolean') state.won = false;
     // migrate legacy islandUpgrades into the unified upgrades map
     if (state.islandUpgrades) {
       for (const id of ['fertile', 'grove', 'chief', 'net', 'hoe', 'knife', 'oil']) {
@@ -216,7 +241,7 @@ function load() {
     }
     // v5: tiered tools replace the old one-shot speed/yield upgrades. Keep only
     // the global blessings; drop retired node ids (players re-buy tools).
-    const keep = new Set(['chief', 'grove']);
+    const keep = new Set(['chief', 'grove', 'feast', 'guardian', 'ancestral']);
     for (const id of Object.keys(state.upgrades)) if (!keep.has(id)) delete state.upgrades[id];
     // clamp tool tiers to a valid range
     for (const t of TOOLS) {
@@ -407,7 +432,8 @@ function dayPhase(t) {
 
 function renderHUD() {
   $('food').textContent = fmt(state.food);
-  $('cps').textContent = fmt(cps()) + ' /s';
+  const buff = state.buffRemaining > 0 ? '  🔆 blessed ×1.5 · ' + Math.ceil(state.buffRemaining) + 's' : '';
+  $('cps').textContent = fmt(cps()) + ' /s' + buff;
   $('clicks').textContent = fmt(clickPower()) + ' per forage';
   $('total').textContent = 'lifetime: ' + fmt(state.totalFood) + ' ʻai · island tier ' + (state.islandExpands + 1);
   $('timeOfDay').textContent = 'Day ' + state.day + ' · ' + dayPhase(state.timeOfDay);
@@ -533,6 +559,79 @@ function doExpand() {
   save();
 }
 
+// --- random island events (travelers / drifting canoes / gifts) ----------------
+function onEventClick(kind, x, y) {
+  if (paused) return;
+  if (kind === 'traveler') {
+    // join the building type with the most open worker slots, or become a free worker
+    let best = null, bestOpen = 0;
+    for (const b of BUILDINGS) {
+      const open = (state.owned[b.id] || 0) * b.workerCap - (state.workers[b.id] || 0);
+      if (open > bestOpen) { bestOpen = open; best = b; }
+    }
+    if (best) {
+      state.workers[best.id] = (state.workers[best.id] || 0) + 1;
+      scene.syncWorkers(state.workers);
+      floatText('A traveler joined the ' + best.name + ' crew!', x, y);
+    } else {
+      state.freeWorkers++;
+      floatText('No open slots — they work the land free! (+5% ʻai)', x, y);
+    }
+  } else {
+    // a canoe or gift washes ashore with ʻai aboard (bigger the further your island has grown)
+    const reward = kind === 'canoe'
+      ? Math.round((1000 + Math.random() * 1500) * Math.pow(3, state.islandExpands))
+      : Math.round((200 + Math.random() * 400) * Math.pow(2, state.islandExpands));
+    state.food += reward; state.totalFood += reward;
+    floatText('+' + fmt(reward) + ' ʻai!', x, y);
+  }
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
+  save();
+}
+
+// --- gambling: offer ʻai to the gods for a blessing or a payout ----------------
+function godOffer() { return Math.max(100, Math.round(cps() * 30)); }  // ~30s of production
+function prayToGods() {
+  if (paused) return;
+  const offering = godOffer();
+  const btn = $('prayBtn');
+  const r = btn.getBoundingClientRect();
+  const fx = r.left + r.width / 2, fy = r.top - 6;
+  if (state.food < offering) { floatText('Need ' + fmt(offering) + ' ʻai to offer', fx, fy); return; }
+  state.food -= offering;
+  const roll = Math.random();
+  if (roll < 0.35) {                       // big payout
+    const win = offering * 3;
+    state.food += win; state.totalFood += win;
+    floatText('The gods smile! +' + fmt(win) + ' ʻai', fx, fy);
+  } else if (roll < 0.65) {                // modest payout
+    const win = Math.round(offering * 1.5);
+    state.food += win; state.totalFood += win;
+    floatText('A modest gift: +' + fmt(win) + ' ʻai', fx, fy);
+  } else if (roll < 0.90) {                // temporary blessing
+    state.buffRemaining = 90;
+    floatText('Blessed! All ʻai ×1.5 for 90s', fx, fy);
+  } else {                                 // the gods are silent
+    floatText('The gods are silent… your offering is lost', fx, fy);
+  }
+  renderHUD(); renderShop(); renderWorkers(); renderTree();
+  save();
+}
+
+// --- endgame: a lifetime-ʻai milestone "wins" the game -------------------------
+const ENDGAME_FOOD = 10000000;  // 10M lifetime ʻai
+function checkEndgame() {
+  if (!state.won && state.totalFood >= ENDGAME_FOOD) {
+    state.won = true;
+    const tiers = Object.values(state.tools).reduce((a, b) => a + b, 0);
+    $('victoryBanner').style.display = 'flex';
+    $('victoryStats').textContent = fmt(state.totalFood) + ' ʻai gathered · day ' + state.day +
+      ' · island tier ' + (state.islandExpands + 1) + ' · ' + tiers + ' tool tiers';
+    save();
+  }
+}
+function dismissVictory() { $('victoryBanner').style.display = 'none'; }
+
 // --- menu (pause / reset / upgrade tree) --------------------------------------
 function toggleMenu() { $('menuOverlay').classList.toggle('show'); }
 function closeMenu() { $('menuOverlay').classList.remove('show'); }
@@ -556,6 +655,7 @@ const scene = createScene(document.getElementById('scene'), {
   onBuildingClick: collectFromBuilding,
   onPlaced: onPlaced,
   onCancelPlacement: onCancelPlacement,
+  onEventClick: onEventClick,
 });
 load();
 // Rebuild the world from the save: placed buildings go back where they were,
@@ -580,27 +680,43 @@ $('closeMenuBtn').addEventListener('click', closeMenu);
 $('menuBackdrop').addEventListener('click', closeMenu);
 $('pauseBtn').addEventListener('click', togglePause);
 $('resetBtn').addEventListener('click', resetProgress);
+$('prayBtn').addEventListener('click', prayToGods);
+$('victoryCloseBtn').addEventListener('click', dismissVictory);
 window.addEventListener('beforeunload', save);
 window.addEventListener('pagehide', save);
 
 // --- main loop -------------------------------------------------------------------
 let last = performance.now();
 let acc = 0;
+let eventTimer = 30;   // seconds until the next random island event
+function pickEventKind() {
+  const r = Math.random();
+  return r < 0.4 ? 'traveler' : r < 0.7 ? 'canoe' : 'gift';
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000);
   last = now;
   if (!paused) {
-    // day/night clock — this is what survival mechanics will key off of
-    state.timeOfDay += dt / DAY_LENGTH_SECONDS;
+    // day/night clock — long day, short night (survival mechanics key off this)
+    state.timeOfDay += dt * (isNight(state.timeOfDay) ? NIGHT_SPEED : DAY_SPEED);
     if (state.timeOfDay >= 1) { state.timeOfDay -= 1; state.day++; }
     const gain = cps() * dt;
     if (gain > 0) { state.food += gain; state.totalFood += gain; }
+    // gods' blessing ticks down
+    if (state.buffRemaining > 0) state.buffRemaining = Math.max(0, state.buffRemaining - dt);
+    // random island events drift in (travelers / canoes / gifts) — click to meet them
+    eventTimer -= dt;
+    if (eventTimer <= 0) {
+      eventTimer = 45 + Math.random() * 45;
+      if (scene.eventCount() < 3) scene.spawnEvent(pickEventKind());
+    }
   }
   scene.setTimeOfDay(state.timeOfDay);   // repaint sky/sun/stars/lights/ocean
   acc += dt;
   if (acc > 0.5) {
     acc = 0;
     renderHUD(); renderShop(); renderWorkers(); renderTree();
+    checkEndgame();
     save();
   }
   scene.render(dt);

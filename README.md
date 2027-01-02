@@ -7,6 +7,11 @@ You are a character on a growing tropical island. Forage ʻai (food) by hand, pl
 buildings, **hire workers** who visibly collect for you, sharpen tiered tools, and
 live through a full day/night cycle.
 
+## ▶ Play it live
+
+**[k16blfurm.github.io/Hawaiian-Coconut-Collector](https://k16blfurm.github.io/Hawaiian-Coconut-Collector/)** —
+hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
+
 ## Highlights
 
 - 🌴 **3D island diorama** — ocean, sand ring, palms, rocks, and horizon mountains,
@@ -19,9 +24,13 @@ live through a full day/night cycle.
 - 🔪 **Tiered tools** — Knife (*wuhu*), Fishing Net (*muku*), Hoe (*ʻoʻō*), and Sickle
   (*maʻa*), each upgradeable through 4 tiers that multiply the ʻai yield of the
   resource they serve.
-- 🌇 **Day/night cycle** — every 120 seconds the island lives a full day: sky, sun,
-  stars, ocean, and lighting shift from dawn through noon to night. The survival
-  mechanics to come will hang off this clock.
+- 🌇 **Day/night cycle** — a long ~10-minute day and a short ~1-minute night; sky,
+  sun, stars, ocean, and lighting shift from dawn through noon to dusk and back.
+- 🛶 **A living world** — NPC boats sail the ocean and birds circle the island.
+- 🎁 **Random events** — travelers, drifting canoes, and gifts wash ashore; meet them
+  to gain workers or collect ʻai.
+- 🎲 **Pray to the gods** — offer ʻai for a blessing, a payout, or (sometimes) nothing.
+- 🏆 **An endgame** — gather 10M lifetime ʻai to "win" (then keep playing).
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
   global blessings (Chief's Blessing, Sacred Grove).
 - 💾 **Auto-save** — progress is stored in your browser and restored on reload.
@@ -42,10 +51,13 @@ then open <http://localhost:8734> in your browser.
 | Input | Action |
 | --- | --- |
 | **W A S D** / arrows | Walk (relative to where the camera looks) |
+| **Space** | Jump |
 | **Click your character** | Forage ʻai by hand |
 | **Click a building** | Hand-harvest from it |
+| **Click a traveler / canoe / gift** | Meet it — join a crew or collect ʻai |
 | **Drag** | Orbit the camera |
 | **Scroll** | Zoom in / out |
+| **🎲 Pray** | Offer ʻai to the gods for a blessing or payout |
 | **☰ Menu** | Upgrade tree, pause, reset |
 
 ## The loop
