@@ -936,6 +936,8 @@ $('fsBtn').addEventListener('click', () => {
 $('shopToggle').addEventListener('click', () => {
   document.body.classList.toggle('panel-open');
 });
+// service worker: network-first updates (fixes stale cached builds), offline fallback
+if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 $('victoryCloseBtn').addEventListener('click', dismissVictory);
 $('riseAgainBtn').addEventListener('click', riseAgain);
 

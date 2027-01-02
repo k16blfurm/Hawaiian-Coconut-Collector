@@ -164,8 +164,9 @@ html, body {
 }
 .menu-modal {
   position: relative; z-index: 1;
-  width: min(560px, 92vw); max-height: 86vh; overflow-y: auto;
+  width: min(560px, 92vw); max-height: 86vh;
   padding: 16px 18px; gap: 10px;
+  display: flex; flex-direction: column; overflow: hidden;  /* frame stays put; only the pane scrolls */
 }
 .menu-modal h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 2px; margin: 4px 0 6px; color: var(--deep); }
 .menu-modal h2 .tag { font-size: 10px; letter-spacing: 0.5px; text-transform: none; color: #8a9a9a; font-weight: 400; margin-left: 6px; }
@@ -177,7 +178,8 @@ html, body {
 .menu-tab { flex: 1; }
 .menu-tab.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .menu-pane { display: none; }
-.menu-pane.active { display: block; }
+.menu-pane.active { display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; }
+.menu-pane.active svg { flex-shrink: 0; }
 .pane-tag { font-size: 11px; color: #8a9a9a; margin: 2px 0 8px; text-align: center; letter-spacing: 0.5px; }
 .menu-card button {
   font: inherit; font-size: 13px; font-weight: 600; padding: 8px 12px;
@@ -296,7 +298,7 @@ body.touch #touchControls { display: block; }
   .hint { display: none; }
   #menuBtn { padding: 10px 16px; font-size: 14px; }
   #prayBtn { padding: 10px 16px; font-size: 14px; }
-  .menu-modal { width: min(560px, 94vw); max-height: 90vh; padding: 12px; }
+  .menu-modal { width: min(560px, 94vw); max-height: 82vh; padding: 12px; }
   .shop-row { padding: 10px; }
 }
 
