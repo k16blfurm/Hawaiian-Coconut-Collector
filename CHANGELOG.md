@@ -7,6 +7,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.7.0] — 2027-01-02
+
+The *mobile usability* release. The broken Defenders icons are fixed, phones get a
+fullscreen button and a shop toggle, and the pray/gambling zoom bug is gone.
+
+### Fixed
+
+- **Defenders tab icons were black/unstyled.** Every tech-tree style rule was scoped to
+  `#tree`, so the defense tree rendered with no fills or strokes. All 20 rules now use a
+  shared `.tech-tree` class applied to both trees — they render identically by
+  construction.
+- **Tapping 🎲 Pray (gambling) zoomed the page in on mobile.** Phone browsers were
+  applying double-tap page zoom to quick taps. `touch-action: manipulation` on
+  `html, body` disables it while keeping single taps and drag-to-orbit working.
+- **Landscape phones fell through to the desktop layout** (they're wide but *short*),
+  which made purchasing food/defense unusable. The mobile breakpoint now also matches
+  on height (`max-height: 560px`), so landscape gets the reflowed layout too.
+
+### Added
+
+- **⛶ Fullscreen button** (top-right, beside ☰ Menu) — toggles fullscreen on desktop
+  and mobile alike.
+- **🛒 Shop toggle** (touch devices only) — hides the purchase panel entirely so it
+  stops covering your character in portrait mode; tap again to bring it back.
+
 ## [1.6.0] — 2027-01-01
 
 The *navigation & obstacles* release. The upgrade menu gets organized into tabs, and
