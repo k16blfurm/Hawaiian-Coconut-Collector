@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.4.0] — 2027-01-01
+
+The *defenders* release. Defense becomes physical, a dedicated Defenders tech tree
+arrives, and the sky is fixed.
+
+### Fixed
+
+- **Skybox no longer black.** The camera's far clip plane (600) was smaller than the
+  enlarged sky dome (1200), so the sky was clipped and rendered black. Far plane
+  raised to 2000, and fog pushed out to match the bigger world so distant islands and
+  peaks stay visible instead of being smothered.
+
+### Added
+
+- **Physical defense structures.** Defense units now appear as real structures around
+  your island — Watchtowers, Warriors, Kahunas, Riflemen, and Cannons on land, and War
+  Ships moored just off the shore. They re-position as the island grows.
+- **Defenders tech tree.** A second upgrade tree in the menu, dedicated to defense:
+  Watchtower → Palisade Walls → War Party, and Training Grounds (+25% defense power)
+  → Bastions (raiders 20% weaker).
+
 ## [1.3.0] — 2027-01-01
 
 The *defense & horizons* release. A full defense roster answers the raiders, and

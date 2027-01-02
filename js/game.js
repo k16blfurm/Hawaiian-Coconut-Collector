@@ -91,7 +91,7 @@ const TOOLS = [
 // repeatable 'expand', and the hub. x/y are layout coords in the SVG viewBox
 // (0 0 460 640); hub at center.
 const TREE = [
-  { id: 'hub', hub: true, name: 'ʻĀina', x: 230, y: 260 },
+  { id: 'hub', hub: true, name: 'ʻĀina', desc: 'Place buildings, hire workers, and expand the island.', x: 230, y: 260 },
 
   // tiered tools — one branch each, hanging off the hub
   { id: 'knife',  tool: 'knife',  parent: 'hub', desc: 'Sharpen your knife — palm workers collect more.',   x: 115, y: 140 },
@@ -111,17 +111,26 @@ const TREE = [
   { id: 'ancestral', name: 'Ancestral Light', cost: 2000000, parent: 'guardian',
     desc: 'All workers +30% ʻai.', x: 230, y: 600 },
 
-  // defense — protection against the raiders that come after day 3
-  { id: 'watchtower', name: 'Watchtower', haw: 'Hale Kīʻi', cost: 250000, parent: 'hub',
-    desc: 'Lookouts spot raiders early — they are 40% less likely to come.', x: 75, y: 420 },
-  { id: 'palisade', name: 'Palisade Walls', haw: 'Pā', cost: 600000, parent: 'watchtower',
-    desc: 'Walls and trenches — raiders steal 45% less ʻai.', x: 75, y: 500 },
-  { id: 'warparty', name: 'War Party', haw: 'Lawaiʻa', cost: 1500000, parent: 'palisade',
-    desc: 'Your war party drives raiders off within 12s of landing.', x: 75, y: 580 },
-
   // island growth (repeatable)
   { id: 'expand', name: 'Expand Island', haw: 'Hoʻanaʻa', repeatable: true, parent: 'hub',
     desc: 'The island grows · all workers +5% ʻai.', x: 230, y: 60 },
+];
+
+// --- defense tech tree (a second tree — all about protecting the island) ------
+const DEFENSE_TREE = [
+  { id: 'dhub', hub: true, name: 'Defenders', desc: 'Upgrades that protect the island from raiders.', x: 230, y: 70 },
+
+  { id: 'watchtower', name: 'Watchtower', haw: 'Hale Kīʻi', cost: 250000, parent: 'dhub',
+    desc: 'Lookouts spot raiders early — they are 40% less likely to come.', x: 115, y: 190 },
+  { id: 'palisade', name: 'Palisade Walls', haw: 'Pā', cost: 600000, parent: 'watchtower',
+    desc: 'Walls and trenches — raiders steal 45% less ʻai.', x: 115, y: 310 },
+  { id: 'warparty', name: 'War Party', haw: 'Lawaiʻa', cost: 1500000, parent: 'palisade',
+    desc: 'Your war party drives raiders off within 12s of landing.', x: 115, y: 430 },
+
+  { id: 'training', name: 'Training Grounds', haw: 'ʻAʻau', cost: 400000, parent: 'dhub',
+    desc: 'Drills and discipline — all defense power +25%.', x: 345, y: 190 },
+  { id: 'bastion', name: 'Bastions', haw: 'Pā Hua', cost: 1000000, parent: 'training',
+    desc: 'Fortified strongpoints — raiders are 20% weaker.', x: 345, y: 310 },
 ];
 // merge tool data into their tree nodes
 const toolById = {};
@@ -200,9 +209,14 @@ function defenseCost(d) { return Math.ceil(d.baseCost * Math.pow(DEF_COST_GROWTH
 function defensePower() {
   let p = 0;
   for (const d of DEFENSES) p += (state.defense[d.id] || 0) * d.power;
+  if (has('training')) p *= 1.25;   // Training Grounds: +25% defense power
   return p;
 }
-function raiderStrength() { return 20 + state.day * 6; }   // raiders grow tougher each day
+function raiderStrength() {
+  let s = 20 + state.day * 6;                      // raiders grow tougher each day
+  if (has('bastion')) s *= 0.8;                    // Bastions: raiders 20% weaker
+  return Math.round(s);
+}
 function expandCost() { return Math.ceil(EXPAND_BASE * Math.pow(EXPAND_GROWTH, state.islandExpands)); }
 function workerCost(id) {
   const b = buildingById(id);
@@ -272,7 +286,7 @@ function load() {
     }
     // v5: tiered tools replace the old one-shot speed/yield upgrades. Keep only
     // the global blessings; drop retired node ids (players re-buy tools).
-    const keep = new Set(['chief', 'grove', 'feast', 'guardian', 'ancestral', 'watchtower', 'palisade', 'warparty']);
+    const keep = new Set(['chief', 'grove', 'feast', 'guardian', 'ancestral', 'watchtower', 'palisade', 'warparty', 'training', 'bastion']);
     for (const id of Object.keys(state.upgrades)) if (!keep.has(id)) delete state.upgrades[id];
     // clamp tool tiers to a valid range
     for (const t of TOOLS) {
@@ -370,6 +384,11 @@ function renderDefense() {
   el.appendChild(summary);
 }
 
+function parentOwned(n) {
+  if (!n.parent) return true;
+  const p = TREE.concat(DEFENSE_TREE).find(t => t.id === n.parent);
+  return !!(p && p.hub) || !!state.upgrades[n.parent];
+}
 function nodeState(n) {
   if (n.hub) return 'hub';
   if (n.tool) {
@@ -380,30 +399,30 @@ function nodeState(n) {
   }
   if (n.repeatable) return state.food >= expandCost() && !paused ? 'open' : 'short';
   if (state.upgrades[n.id]) return 'done';
-  const parentOk = !n.parent || n.parent === 'hub' || state.upgrades[n.parent];
-  if (!parentOk) return 'locked';
+  if (!parentOwned(n)) return 'locked';
   return state.food >= n.cost && !paused ? 'open' : 'short';
 }
 
-function renderTree() {
-  const svg = $('tree');
+function renderTreeInto(tree, svgId) {
+  const svg = $(svgId);
+  if (!svg) return;
   svg.innerHTML = '';
   // edges first (so nodes render on top)
-  for (const n of TREE) {
+  for (const n of tree) {
     if (!n.parent) continue;
-    const p = TREE.find(t => t.id === n.parent);
+    const p = tree.find(t => t.id === n.parent);
     const st = nodeState(n);
     const lit = (st === 'done' || st === 'open' || st === 'short');
     svg.appendChild(svgEl('line', { x1: p.x, y1: p.y, x2: n.x, y2: n.y, class: 'edge' + (lit ? ' edge-lit' : '') }));
   }
   // nodes
-  for (const n of TREE) {
+  for (const n of tree) {
     const st = nodeState(n);
     const g = svgEl('g', { class: 'tnode tnode-' + st, transform: `translate(${n.x},${n.y})` });
     if (n.hub) {
       g.appendChild(svgEl('circle', { r: 22, class: 'hub-circle' }));
       const t = svgEl('text', { class: 'hub-text', y: 5, 'text-anchor': 'middle' });
-      t.textContent = 'ʻĀina';
+      t.textContent = n.name;
       g.appendChild(t);
     } else if (n.tool) {
       // tiered tool node: name + next-tier cost (or MAX), with tier pips below
@@ -441,9 +460,13 @@ function renderTree() {
     svg.appendChild(g);
   }
 }
+function renderTree() {
+  renderTreeInto(TREE, 'tree');
+  renderTreeInto(DEFENSE_TREE, 'defenseTree');
+}
 
 function hoverText(n) {
-  if (n.hub) return 'ʻĀina — your island';
+  if (n.hub) return n.name + (n.desc ? ' — ' + n.desc : '');
   if (n.tool) {
     const t = toolById[n.tool];
     const tier = toolTier(n.tool);
@@ -458,7 +481,7 @@ function showNodeInfo(n) {
   const el = $('nodeInfo');
   if (!el) return;
   if (!n) { el.innerHTML = '<span class="dim">Hover an upgrade to see what it does.</span>'; return; }
-  if (n.hub) { el.innerHTML = '<b>ʻĀina</b> — your island. Place buildings, hire workers, and expand here.'; return; }
+  if (n.hub) { el.innerHTML = '<b>' + n.name + '</b>' + (n.desc ? ' — ' + n.desc : ''); return; }
   let html = `<b>${n.name}${n.haw ? ' · ' + n.haw : ''}</b>`;
   if (n.tool) {
     const t = toolById[n.tool];
@@ -546,6 +569,7 @@ function buyDefense(id) {
   if (state.food < cost) return;
   state.food -= cost;
   state.defense[id] = (state.defense[id] || 0) + 1;
+  scene.setDefenseCounts(state.defense);   // a new defense structure appears on the island
   renderHUD(); renderDefense(); renderShop(); renderWorkers(); renderTree();
   save();
 }
@@ -611,8 +635,7 @@ function buyTreeNode(n) {
   if (n.tool) { buyToolTier(n); return; }
   if (n.repeatable) { doExpand(); return; }
   if (state.upgrades[n.id]) return;
-  const parentOk = !n.parent || n.parent === 'hub' || state.upgrades[n.parent];
-  if (!parentOk || state.food < n.cost) return;
+  if (!parentOwned(n) || state.food < n.cost) return;
   state.food -= n.cost;
   state.upgrades[n.id] = true;
   if (n.fx === 'grove') scene.addGrove();
@@ -758,6 +781,7 @@ for (const b of BUILDINGS) {
   for (let i = 0; i < extra; i++) scene.addBuilding(b.id, true);
 }
 for (let i = 0; i < state.islandExpands; i++) scene.growIsland(EXPAND_RADIUS);
+scene.setDefenseCounts(state.defense); // place the defense garrison from the save
 if (state.upgrades.grove) scene.addGrove();
 scene.syncWorkers(state.workers);      // place worker figures for hired workers
 scene.setTimeOfDay(state.timeOfDay);   // set the sky to the saved time before first paint

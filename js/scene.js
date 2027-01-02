@@ -19,9 +19,9 @@ export function createScene(canvas, opts = {}) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const scene = new THREE.Scene();
-  scene.fog = new THREE.Fog(0xffe3c0, 70, 260);
+  scene.fog = new THREE.Fog(0xffe3c0, 160, 1500);
 
-  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 600);
+  const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 2000);
 
   // --- camera orbit state ---------------------------------------------------
   const orbit = { theta: 0.6, phi: 0.38, radius: 36, target: new THREE.Vector3(0, 2, 0) };
@@ -208,6 +208,7 @@ export function createScene(canvas, opts = {}) {
     grass.geometry = new THREE.CircleGeometry(islandRadius, 64);
     sand.geometry.dispose();
     sand.geometry = new THREE.CircleGeometry(islandRadius + 10, 64); // sand ring tracks the island so water never shows beneath it
+    layoutDefense();   // re-position the defense garrison around the new shore
   }
 
   // --- distant hills / volcano ------------------------------------------------
@@ -585,6 +586,62 @@ export function createScene(canvas, opts = {}) {
     roof.position.y = 2.2; roof.rotation.y = Math.PI / 4; roof.castShadow = true; g.add(roof);
     return g;
   }
+  // --- defense structures (physical garrison around the island) ---------------
+  function makeTower() {
+    const g = new THREE.Group();
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.7, 0.5, 1.7), wood); base.position.y = 0.25; g.add(base);
+    const mid = new THREE.Mesh(new THREE.BoxGeometry(1.35, 1.2, 1.35), wood); mid.position.y = 1.1; g.add(mid);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.7, 1.15), wood); top.position.y = 2.05; g.add(top);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(1.0, 0.7, 4), new THREE.MeshStandardMaterial({ color: 0x8a4a2a, roughness: 0.9 })); roof.position.y = 2.75; roof.rotation.y = Math.PI / 4; g.add(roof);
+    return g;
+  }
+  function makeWarrior() {
+    const g = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: 0x9a6a4a, roughness: 0.8 });
+    const tunic = new THREE.MeshStandardMaterial({ color: 0x7a2a2a, roughness: 0.9 });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), skin); head.position.y = 0.85; g.add(head);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.45, 10), tunic); torso.position.y = 0.55; g.add(torso);
+    const spear = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.02, 1.4, 6), new THREE.MeshStandardMaterial({ color: 0x5a3a1a, roughness: 0.6 })); spear.position.set(0.22, 1.0, 0); spear.rotation.z = 0.15; g.add(spear);
+    return g;
+  }
+  function makeKahuna() {
+    const g = new THREE.Group();
+    const stone = new THREE.MeshStandardMaterial({ color: 0x6a6a6a, roughness: 1 });
+    const base = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.4, 1.4), stone); base.position.y = 0.2; g.add(base);
+    const statue = new THREE.Mesh(new THREE.BoxGeometry(0.8, 1.2, 0.6), stone); statue.position.y = 1.0; g.add(statue);
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.3, 12, 12), stone); head.position.y = 1.85; g.add(head);
+    const eyeMat = new THREE.MeshStandardMaterial({ color: 0xffd24a, emissive: 0xffd24a, emissiveIntensity: 0.6 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat); eyeL.position.set(-0.12, 1.85, 0.28); g.add(eyeL);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.06, 8, 8), eyeMat); eyeR.position.set(0.12, 1.85, 0.28); g.add(eyeR);
+    return g;
+  }
+  function makeRifleman() {
+    const g = new THREE.Group();
+    const skin = new THREE.MeshStandardMaterial({ color: 0x9a6a4a, roughness: 0.8 });
+    const tunic = new THREE.MeshStandardMaterial({ color: 0x3a5a3a, roughness: 0.9 });
+    const head = new THREE.Mesh(new THREE.SphereGeometry(0.18, 12, 12), skin); head.position.y = 0.85; g.add(head);
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.45, 10), tunic); torso.position.y = 0.55; g.add(torso);
+    const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.08, 0.08), new THREE.MeshStandardMaterial({ color: 0x3a2a1a, roughness: 0.5 })); rifle.position.set(0.3, 0.95, 0); rifle.rotation.z = -0.2; g.add(rifle);
+    return g;
+  }
+  function makeCannon() {
+    const g = new THREE.Group();
+    const metal = new THREE.MeshStandardMaterial({ color: 0x4a4a4a, metalness: 0.6, roughness: 0.4 });
+    const wood = new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 });
+    const carriage = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.5, 0.9), wood); carriage.position.y = 0.25; g.add(carriage);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.3, 1.3, 12), metal); barrel.rotation.z = Math.PI / 2; barrel.position.set(0.35, 0.75, 0); g.add(barrel);
+    const w1 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 12), wood); w1.position.set(-0.4, 0.3, 0.5); w1.rotation.x = Math.PI / 2; g.add(w1);
+    const w2 = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.3, 0.1, 12), wood); w2.position.set(-0.4, 0.3, -0.5); w2.rotation.x = Math.PI / 2; g.add(w2);
+    return g;
+  }
+  function makeWarShip() {
+    const g = new THREE.Group();
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.5, 1.0), new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.9 })); hull.position.y = 0.25; g.add(hull);
+    const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.6, 8), new THREE.MeshStandardMaterial({ color: 0xd9c9a8 })); mast.position.y = 1.6; g.add(mast);
+    const sail = new THREE.Mesh(new THREE.PlaneGeometry(1.6, 1.8), new THREE.MeshStandardMaterial({ color: 0xf0e6d0, side: THREE.DoubleSide })); sail.position.set(0.4, 1.8, 0); g.add(sail);
+    return g;
+  }
   const PROP_BUILDERS = {
     palm: () => makePalmGroup(1),
     taro: makeTaro,
@@ -592,6 +649,12 @@ export function createScene(canvas, opts = {}) {
     fishpond: makeFishpond,
     farm: makeFarm,
     village: makeVillage,
+    tower: makeTower,
+    warrior: makeWarrior,
+    kahuna: makeKahuna,
+    rifleman: makeRifleman,
+    cannon: makeCannon,
+    ship: makeWarShip,
   };
   function buildProp(type, pos) {
     const b = PROP_BUILDERS[type];
@@ -627,6 +690,27 @@ export function createScene(canvas, opts = {}) {
     return new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r);
   }
   function addBuilding(type, instant = false) { return addBuildingAt(type, nextSlot(), instant); }
+
+  // --- defense garrison (physical structures, re-laid out as the island grows) --
+  const defenseGroups = [];
+  let defenseCounts = {};
+  function layoutDefense() {
+    for (const g of defenseGroups) scene.remove(g);
+    defenseGroups.length = 0;
+    const units = [];
+    for (const type of Object.keys(defenseCounts)) {
+      for (let i = 0; i < (defenseCounts[type] || 0); i++) units.push(type);
+    }
+    const n = units.length;
+    units.forEach((type, i) => {
+      const a = (i / Math.max(1, n)) * Math.PI * 2 + 0.35;
+      const isShip = (type === 'ship');
+      const r = isShip ? islandRadius + 6 : Math.max(4, islandRadius - 6);
+      const g = buildProp(type, new THREE.Vector3(Math.cos(a) * r, 0, Math.sin(a) * r));
+      if (g) { scene.add(g); defenseGroups.push(g); }
+    });
+  }
+  function setDefenseCounts(counts) { defenseCounts = counts || {}; layoutDefense(); }
 
   // --- random island events (travelers / drifting canoes / gifts) -------------
   // They wash up at a random spot on the island; the player walks over and clicks
@@ -972,6 +1056,7 @@ export function createScene(canvas, opts = {}) {
     syncWorkers,
     setTimeOfDay,
     spawnEvent, eventCount, raiderCount, clearRaiders,
+    setDefenseCounts,
     setTouchMove, jump: () => triggerJump(),
     getIslandRadius: () => islandRadius,
   };

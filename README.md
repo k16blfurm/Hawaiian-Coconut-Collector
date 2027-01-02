@@ -34,10 +34,11 @@ hosted on GitHub Pages, no install needed. Prefer to run it yourself? See below.
   to gain workers or collect ʻai.
 - 🎲 **Pray to the gods** — offer ʻai for a blessing, a payout, or (sometimes) nothing.
 - ⚔️ **Raiders & defense** — from day 3, raiders wash ashore and loot your ʻai.
-  Muster a defense roster — Watchtowers, Warriors, Kahunas, Riflemen, Cannons, War
-  Ships — whose combined power repels them, or click raiders to drive them off
-  yourself. Palisade Walls & a War Party (tech tree) toughen things further. Lose
-  your last ʻai and you go broke — but you can rise again.
+  Muster a defense roster — Watchtowers, Warriors, Kahunas, Riflemen, Cannons, and
+  War Ships — which appear as physical structures around your island, and whose
+  combined power repels raiders (or click them to drive them off yourself). A second
+  **Defenders tech tree** — Watchtower, Palisade Walls, War Party, Training Grounds,
+  and Bastions — toughens your defenses further. Lose your last ʻai and you go broke.
 - 🏆 **An endgame** — gather 100M lifetime ʻai to "win" (then keep playing).
 - 📱 **Mobile-friendly** — touch screens get a d-pad + Jump button and a reflowed layout.
 - 🌋 **Expand your ʻāina** — grow the island for more room and a ʻai bonus, and unlock
