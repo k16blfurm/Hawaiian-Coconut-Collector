@@ -37,6 +37,14 @@ const DEFENSES = [
   { id: 'ship',     name: 'War Ship',   haw: 'Waʻa Hakā',  baseCost: 90000,  power: 560 },
 ];
 const DEF_COST_GROWTH = 1.35;
+// rival islands on the horizon — island wars: capture them for steady ʻai income
+const RIVALS = [
+  { name: 'Motu Ara',  haw: 'the little islet',  strength: 40,  cps: 6 },
+  { name: 'Motu Noe',  haw: 'the eager one',     strength: 90,  cps: 14 },
+  { name: 'Motu Hema', haw: 'the southern land', strength: 160, cps: 30 },
+  { name: 'Motu Waʻa', haw: 'the timber isle',   strength: 260, cps: 60 },
+  { name: 'Motu Lālā', haw: 'the slow one',      strength: 400, cps: 120 },
+];
 const WORKER_GROWTH = 1.4;
 const EXPAND_BASE = 600, EXPAND_GROWTH = 1.7, EXPAND_RADIUS = 4, EXPAND_BOOST = 1.05;
 // day/night clock — a long pleasant day and a short night. timeOfDay phase:
@@ -158,9 +166,13 @@ const state = {
   freeWorkers: 0,   // travelers with no open slot become free workers (+5% ʻai each)
   buffRemaining: 0, // seconds left of a temporary ×1.5 "blessed" multiplier
   won: false,       // endgame reached (lifetime ʻai milestone)
+  weather: { kind: null, remaining: 0 },  // active weather event (storm / tsunami / volcano)
+  washedOut: { id: null, remaining: 0 },  // a building knocked offline by a tsunami
+  rivals: [],                             // island-war progress (filled in just below)
 };
 BUILDINGS.forEach(b => { state.owned[b.id] = 0; state.workers[b.id] = 0; });
 DEFENSES.forEach(d => { state.defense[d.id] = 0; });
+state.rivals = RIVALS.map(() => ({ captured: false }));
 
 let placingType = null;    // building id currently being placed
 let paused = false;
@@ -201,8 +213,11 @@ function clickPower() { return state.clickBase * globalMult(); }
 function cps() {
   const g = globalMult();
   let sum = 0;
-  for (const b of BUILDINGS) sum += assignedWorkers(b.id) * b.perWorker * toolYield(b.id);
-  return sum * g;
+  for (const b of BUILDINGS) {
+    if (state.washedOut.id === b.id && state.washedOut.remaining > 0) continue;  // washed out by a tsunami
+    sum += assignedWorkers(b.id) * b.perWorker * toolYield(b.id);
+  }
+  return sum * g * weatherMult() + rivalIncome();   // storms slow ʻai; captured rivals pay steadily
 }
 function buildingCost(b) { return Math.ceil(b.baseCost * Math.pow(COST_GROWTH, state.owned[b.id])); }
 function defenseCost(d) { return Math.ceil(d.baseCost * Math.pow(DEF_COST_GROWTH, state.defense[d.id] || 0)); }
@@ -251,6 +266,7 @@ function save() {
       upgrades: state.upgrades, tools: state.tools, defense: state.defense, islandExpands: state.islandExpands, placements: state.placements,
       timeOfDay: state.timeOfDay, day: state.day,
       freeWorkers: state.freeWorkers, buffRemaining: state.buffRemaining, won: state.won,
+      weather: state.weather, washedOut: state.washedOut, rivals: state.rivals,
     };
     localStorage.setItem(SAVE_KEY, JSON.stringify(data));
   } catch (e) { /* storage unavailable — game keeps running */ }
@@ -277,6 +293,18 @@ function load() {
     if (typeof state.freeWorkers !== 'number' || state.freeWorkers < 0) state.freeWorkers = 0;
     if (typeof state.buffRemaining !== 'number' || state.buffRemaining < 0) state.buffRemaining = 0;
     if (typeof state.won !== 'boolean') state.won = false;
+    // weather / island-war state (older saves won't have these)
+    if (!state.weather || typeof state.weather !== 'object') state.weather = { kind: null, remaining: 0 };
+    if (typeof state.weather.kind !== 'string') state.weather.kind = null;
+    if (typeof state.weather.remaining !== 'number' || state.weather.remaining < 0) state.weather.remaining = 0;
+    if (!state.washedOut || typeof state.washedOut !== 'object') state.washedOut = { id: null, remaining: 0 };
+    if (typeof state.washedOut.id !== 'string') state.washedOut.id = null;
+    if (typeof state.washedOut.remaining !== 'number' || state.washedOut.remaining < 0) state.washedOut.remaining = 0;
+    if (!Array.isArray(state.rivals)) state.rivals = [];
+    for (let i = 0; i < RIVALS.length; i++) {
+      if (!state.rivals[i] || typeof state.rivals[i] !== 'object') state.rivals[i] = { captured: false };
+      if (typeof state.rivals[i].captured !== 'boolean') state.rivals[i].captured = false;
+    }
     // migrate legacy islandUpgrades into the unified upgrades map
     if (state.islandUpgrades) {
       for (const id of ['fertile', 'grove', 'chief', 'net', 'hoe', 'knife', 'oil']) {
@@ -382,6 +410,86 @@ function renderDefense() {
     ? 'Power ' + fmt(power) + (power >= strength ? ' — raiders will be repelled' : ' — raiders (strength ' + fmt(strength) + ') may loot!')
     : 'Raiders come from day 3 — muster defenses now.';
   el.appendChild(summary);
+}
+
+// --- weather & island wars -----------------------------------------------------
+function weatherMult() {
+  // a storm keeps the workers sheltering — half ʻai while it rages
+  return (state.weather.kind === 'storm' && state.weather.remaining > 0) ? 0.5 : 1;
+}
+function rivalIncome() {
+  let s = 0;
+  for (let i = 0; i < RIVALS.length; i++) if (state.rivals[i] && state.rivals[i].captured) s += RIVALS[i].cps;
+  return s;
+}
+function capturedRivals() { return state.rivals.filter(r => r && r.captured).length; }
+function warCost() { return Math.ceil(4000 * Math.pow(1.7, capturedRivals())); }
+function pickWeather() {
+  const r = Math.random();
+  return r < 0.4 ? 'storm' : r < 0.72 ? 'tsunami' : 'volcano';
+}
+function triggerWeather() {
+  const kind = pickWeather();
+  const duration = kind === 'storm' ? 45 : kind === 'tsunami' ? 30 : 22;
+  state.weather = { kind, remaining: duration };
+  scene.startWeather(kind, duration);
+  const cx = window.innerWidth * 0.5;
+  if (kind === 'storm') {
+    floatText('🌧 A storm rolls in — workers shelter, ʻai halved', cx, window.innerHeight * 0.25);
+    if (scene.eventCount() < 4) scene.spawnEvent('gift', 45);   // the rain washes up a gift
+  } else if (kind === 'tsunami') {
+    floatText('🌊 A tsunami washes over the island!', cx, window.innerHeight * 0.25);
+    for (let k = 0; k < 2; k++) if (scene.eventCount() < 5) scene.spawnEvent('gift', 45);  // treasure washes ashore
+    const open = BUILDINGS.map(b => b.id).filter(id => (state.owned[id] || 0) > 0);
+    if (open.length) {
+      const id = open[Math.floor(Math.random() * open.length)];
+      state.washedOut = { id, remaining: 30 };
+      floatText('The ' + buildingById(id).name + ' was washed out — 30s offline', cx, window.innerHeight * 0.32);
+    }
+  } else {
+    floatText('🌋 The volcano erupts — obsidian treasure washes ashore!', cx, window.innerHeight * 0.25);
+    if (scene.eventCount() < 4) scene.spawnEvent('gift', 60);
+  }
+  renderHUD();
+}
+function attackRival(i) {
+  if (paused) return;
+  const r = RIVALS[i];
+  if (!r || (state.rivals[i] && state.rivals[i].captured)) return;
+  if ((state.defense.ship || 0) < 1) {
+    floatText('You need a war ship (Waʻa Hakā) to raid!', window.innerWidth * 0.5, window.innerHeight * 0.3);
+    return;
+  }
+  const cost = warCost();
+  if (state.food < cost) return;
+  state.food -= cost;
+  const power = defensePower();
+  const chance = power / (power + r.strength);
+  if (Math.random() < chance) {
+    state.rivals[i].captured = true;
+    scene.markRivalCaptured(i);
+    floatText('⚔️ Captured ' + r.name + '!  +' + fmt(r.cps) + ' ʻai/s', window.innerWidth * 0.5, window.innerHeight * 0.3);
+  } else {
+    floatText('💢 Your war party was repelled at ' + r.name + '!', window.innerWidth * 0.5, window.innerHeight * 0.3);
+  }
+  renderWars(); renderHUD(); renderDefense(); save();
+}
+function renderWars() {
+  const el = $('warsShop');
+  if (!el) return;
+  el.innerHTML = '';
+  for (let i = 0; i < RIVALS.length; i++) {
+    const r = RIVALS[i];
+    const cap = !!(state.rivals[i] && state.rivals[i].captured);
+    const row = document.createElement('button');
+    row.className = 'shop-row' + (cap ? ' row-captured' : '');
+    row.disabled = cap || paused || (state.defense.ship || 0) < 1 || state.food < warCost();
+    row.innerHTML = cap
+      ? `<span class="row-name">✅ ${r.name}</span><span class="row-meta">captured · +${fmt(r.cps)} ʻai/s</span>`
+      : `<span class="row-name">${r.name} <em>${r.haw}</em></span><span class="row-meta">strength ${fmt(r.strength)} · pays +${fmt(r.cps)} ʻai/s</span><span class="row-cost">${fmt(warCost())} ʻai + 1 waʻa</span>`;
+    if (!cap) row.addEventListener('click', () => attackRival(i));
+    el.appendChild(row);
+  }
 }
 
 function parentOwned(n) {
@@ -519,6 +627,16 @@ function renderHUD() {
   $('clicks').textContent = fmt(clickPower()) + ' per forage';
   $('total').textContent = 'lifetime: ' + fmt(state.totalFood) + ' ʻai · island tier ' + (state.islandExpands + 1) + ' · defense ' + fmt(defensePower());
   $('timeOfDay').textContent = 'Day ' + state.day + ' · ' + dayPhase(state.timeOfDay);
+  const wEl = $('weather');
+  if (wEl) {
+    let label = 'clear skies';
+    if (state.weather.remaining > 0 && state.weather.kind) {
+      label = (state.weather.kind === 'storm' ? '🌧 storm · ½ ʻai' : state.weather.kind === 'tsunami' ? '🌊 tsunami!' : '🌋 eruption!') + ' · ' + Math.ceil(state.weather.remaining) + 's';
+    } else if (state.washedOut.remaining > 0 && state.washedOut.id) {
+      label = '🌊 washed out: ' + buildingById(state.washedOut.id).name + ' · ' + Math.ceil(state.washedOut.remaining) + 's';
+    }
+    wEl.textContent = label;
+  }
 }
 
 function renderPlacementHint() {
@@ -676,10 +794,12 @@ function onEventClick(kind, x, y) {
     // you drove the raiders off before they looted any more
     floatText('You drove the raiders away!', x, y);
   } else {
-    // a canoe or gift washes ashore with ʻai aboard (bigger the further your island has grown)
-    const reward = kind === 'canoe'
-      ? Math.round((1000 + Math.random() * 1500) * Math.pow(3, state.islandExpands))
-      : Math.round((200 + Math.random() * 400) * Math.pow(2, state.islandExpands));
+    // a canoe or gift washes ashore with ʻai aboard. Sized from your current ʻai
+    // production (plus a gentle, capped island-tier bonus) so it stays a fun,
+    // meaningful bonus instead of exploding into astronomically silly numbers.
+    const tierBonus = 1 + Math.min(state.islandExpands, 25) * 0.1;  // +10% per expansion, capped
+    const seconds = kind === 'canoe' ? 25 : 10;                      // canoe hauls more than a gift
+    const reward = Math.round(Math.max(150, cps() * seconds) * tierBonus * (0.8 + Math.random() * 0.4));
     state.food += reward; state.totalFood += reward;
     floatText('+' + fmt(reward) + ' ʻai!', x, y);
   }
@@ -782,10 +902,11 @@ for (const b of BUILDINGS) {
 }
 for (let i = 0; i < state.islandExpands; i++) scene.growIsland(EXPAND_RADIUS);
 scene.setDefenseCounts(state.defense); // place the defense garrison from the save
+for (let i = 0; i < RIVALS.length; i++) if (state.rivals[i] && state.rivals[i].captured) scene.markRivalCaptured(i); // restore captured-rival banners
 if (state.upgrades.grove) scene.addGrove();
 scene.syncWorkers(state.workers);      // place worker figures for hired workers
 scene.setTimeOfDay(state.timeOfDay);   // set the sky to the saved time before first paint
-renderHUD(); renderShop(); renderWorkers(); renderDefense(); renderTree(); renderPlacementHint();
+renderHUD(); renderShop(); renderWorkers(); renderDefense(); renderTree(); renderWars(); renderPlacementHint();
 showNodeInfo(null);                    // default upgrade-tooltip text
 $('menuBtn').addEventListener('click', toggleMenu);
 $('closeMenuBtn').addEventListener('click', closeMenu);
@@ -826,6 +947,8 @@ let last = performance.now();
 let acc = 0;
 let eventTimer = 30;   // seconds until the next random island event
 let raiderStealAcc = 0; // raider loot tick (seconds)
+let weatherTimer = 90;  // seconds until the next weather event (storm/tsunami/volcano)
+let invasionTimer = 150; // seconds until a rival island might raid you
 function pickEventKind() {
   const r = Math.random();
   if (state.day >= 3) {
@@ -878,12 +1001,45 @@ function loop(now) {
         }
       }
     }
+    // weather strikes on its own clock: storms slow the workers, tsunamis wash
+    // treasure ashore (and knock one building out), volcanoes erupt + enrich
+    weatherTimer -= dt;
+    if (weatherTimer <= 0) {
+      weatherTimer = 120 + Math.random() * 120;
+      if (state.day >= 2) triggerWeather();
+    }
+    if (state.weather.remaining > 0) {
+      state.weather.remaining = Math.max(0, state.weather.remaining - dt);
+      if (state.weather.remaining <= 0) {
+        scene.stopWeather();
+        state.weather = { kind: null, remaining: 0 };
+        renderHUD();
+      }
+    }
+    if (state.washedOut.remaining > 0) {
+      state.washedOut.remaining = Math.max(0, state.washedOut.remaining - dt);
+      if (state.washedOut.remaining <= 0) state.washedOut = { id: null, remaining: 0 };
+    }
+    // rival islands grow bold: from day 5 they send raiders against you
+    invasionTimer -= dt;
+    if (invasionTimer <= 0) {
+      invasionTimer = 200 + Math.random() * 200;
+      if (state.day >= 5 && capturedRivals() < RIVALS.length) {
+        let open = 0;
+        for (let i = 0; i < RIVALS.length; i++) if (!(state.rivals[i] && state.rivals[i].captured)) open++;
+        if (open > 0) {
+          const n = 2 + Math.floor(Math.random() * 2);
+          for (let k = 0; k < n; k++) scene.spawnEvent('raider', 45);
+          floatText('⚔️ A rival island sends raiders against you!', window.innerWidth * 0.5, window.innerHeight * 0.3);
+        }
+      }
+    }
   }
   scene.setTimeOfDay(state.timeOfDay);   // repaint sky/sun/stars/lights/ocean
   acc += dt;
   if (acc > 0.5) {
     acc = 0;
-    renderHUD(); renderShop(); renderWorkers(); renderDefense(); renderTree();
+    renderHUD(); renderShop(); renderWorkers(); renderDefense(); renderTree(); renderWars();
     checkEndgame();
     save();
   }

@@ -261,6 +261,7 @@ export function createScene(canvas, opts = {}) {
   // (island starts clear — palms come from placed buildings & the sacred grove)
 
   // --- distant islands out on the horizon (other lands — for the wars ahead) --
+  const rivalIslands = [];
   function farIsland(x, z, s) {
     const g = new THREE.Group();
     const sandD = new THREE.Mesh(new THREE.CircleGeometry(7 * s, 32), sandMat);
@@ -276,12 +277,24 @@ export function createScene(canvas, opts = {}) {
     }
     g.position.set(x, 0, z);
     scene.add(g);
+    rivalIslands.push(g);
+    return g;
   }
   farIsland(430, -320, 1.0);
   farIsland(-520, 260, 1.3);
   farIsland(320, 540, 0.8);
   farIsland(-380, -540, 1.1);
   farIsland(640, 140, 0.9);
+  // a captured rival flies your banner over it
+  function markRivalCaptured(i) {
+    const g = rivalIslands[i];
+    if (!g) return;
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 4.5, 6), new THREE.MeshStandardMaterial({ color: 0x8a5a33, roughness: 0.8 }));
+    pole.position.set(0, 2.2, 0); g.add(pole);
+    const banner = new THREE.Mesh(new THREE.PlaneGeometry(1.8, 1.1), new THREE.MeshStandardMaterial({ color: 0xd9a441, side: THREE.DoubleSide, roughness: 0.7 }));
+    banner.position.set(0.9, 3.6, 0); g.add(banner);
+    g.traverse(o => { if (o.isMesh) o.castShadow = true; });
+  }
 
   // --- rocks & coral (base decorations, colorful + prominent) ------------------
   const blockedSpots = [];  // decorations that block building placement (rocks & coral)
@@ -777,6 +790,92 @@ export function createScene(canvas, opts = {}) {
     }
   }
 
+  // --- weather & volcano events (storms / tsunamis / eruptions) ----------------
+  // game.js decides WHEN weather strikes and what it does to the economy; this
+  // only paints it. Visuals animate in render() and clean themselves up.
+  let weather = { kind: null, t: 0, duration: 0, group: null, rain: null, wave: null };
+  let volcanoErupting = false;
+  function clearWeatherVisuals() {
+    if (weather.group) { scene.remove(weather.group); weather.group = null; }
+    weather.rain = null; weather.wave = null;
+  }
+  function startWeather(kind, duration) {
+    clearWeatherVisuals();
+    weather.kind = kind; weather.t = 0; weather.duration = duration;
+    const g = new THREE.Group();
+    weather.group = g;
+    const spread = islandRadius + 12;
+    if (kind === 'storm') {
+      // dark clouds + falling rain over the island
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0x3a3a44, roughness: 1 });
+      for (let i = 0; i < 4; i++) {
+        const c = new THREE.Mesh(new THREE.SphereGeometry(6 + Math.random() * 5, 12, 12), cloudMat);
+        c.position.set((Math.random() - 0.5) * spread * 1.2, 42 + Math.random() * 8, (Math.random() - 0.5) * spread * 1.2);
+        g.add(c);
+      }
+      const rainMat = new THREE.MeshBasicMaterial({ color: 0x9ab6d9, transparent: true, opacity: 0.7 });
+      const rainGeo = new THREE.BoxGeometry(0.06, 0.7, 0.06);
+      weather.rain = [];
+      for (let i = 0; i < 110; i++) {
+        const d = new THREE.Mesh(rainGeo, rainMat);
+        d.position.set((Math.random() - 0.5) * spread * 2, Math.random() * 34 + 6, (Math.random() - 0.5) * spread * 2);
+        d.userData.speed = 16 + Math.random() * 10;
+        g.add(d); weather.rain.push(d);
+      }
+    } else if (kind === 'tsunami') {
+      // a white-capped wave ring swelling out across the island
+      const waveMat = new THREE.MeshBasicMaterial({ color: 0xbfe3f5, transparent: true, opacity: 0.5, side: THREE.DoubleSide });
+      const wave = new THREE.Mesh(new THREE.TorusGeometry(1, 0.25, 10, 64), waveMat);
+      wave.rotation.x = -Math.PI / 2;
+      wave.position.y = 0.6;
+      g.add(wave); weather.wave = wave;
+    } else if (kind === 'volcano') {
+      // the far peak lights up and spits lava + ash
+      volcanoErupting = true;
+      crater.material.color.set(0xff2a12);
+      crater.scale.setScalar(1.7);
+      const lavaMat = new THREE.MeshBasicMaterial({ color: 0xff5a1a, transparent: true });
+      for (let i = 0; i < 26; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.3 + Math.random() * 0.3, 8, 8), lavaMat.clone());
+        m.position.set(40 + (Math.random() - 0.5) * 5, 66, -380 + (Math.random() - 0.5) * 5);
+        const a = Math.random() * Math.PI * 2, sp = 2 + Math.random() * 3;
+        m.userData.vel = new THREE.Vector3(Math.cos(a) * sp, 9 + Math.random() * 7, Math.sin(a) * sp);
+        m.userData.life = 1.8 + Math.random();
+        scene.add(m); particles.push(m);
+      }
+      const ashMat = new THREE.MeshBasicMaterial({ color: 0x555560, transparent: true, opacity: 0.8 });
+      for (let i = 0; i < 18; i++) {
+        const m = new THREE.Mesh(new THREE.SphereGeometry(0.4 + Math.random() * 0.5, 8, 8), ashMat.clone());
+        m.position.set(40 + (Math.random() - 0.5) * 8, 70 + Math.random() * 8, -380 + (Math.random() - 0.5) * 8);
+        m.userData.vel = new THREE.Vector3((Math.random() - 0.5) * 3, 2 + Math.random() * 3, (Math.random() - 0.5) * 3);
+        m.userData.life = 2.6 + Math.random() * 2;
+        scene.add(m); particles.push(m);
+      }
+    }
+    scene.add(g);
+  }
+  function stopWeather() {
+    clearWeatherVisuals();
+    if (volcanoErupting) { crater.material.color.set(0xff6a3a); crater.scale.setScalar(1); volcanoErupting = false; }
+    weather.kind = null; weather.t = 0; weather.duration = 0;
+  }
+  function updateWeather(dt) {
+    if (!weather.kind) return;
+    weather.t += dt;
+    if (weather.kind === 'storm' && weather.rain) {
+      for (const d of weather.rain) {
+        d.position.y -= d.userData.speed * dt;
+        if (d.position.y < 0) d.position.y = 36 + Math.random() * 8;
+      }
+    } else if (weather.kind === 'tsunami' && weather.wave) {
+      const k = Math.min(1, weather.t / weather.duration);
+      const s = 0.3 + Math.sin(k * Math.PI) * 2.4;
+      weather.wave.scale.set(s, s, s);
+      weather.wave.material.opacity = 0.5 * Math.sin(k * Math.PI);
+    }
+    if (weather.t >= weather.duration) stopWeather();
+  }
+
   // --- placement (ghost preview) ---------------------------------------------
   let placementType = null, ghost = null, ghostValid = false;
   function makeGhost(type) {
@@ -1045,6 +1144,8 @@ export function createScene(canvas, opts = {}) {
       if (k >= 1) popping.splice(i, 1);
     }
 
+    updateWeather(dt);   // rain falls, tsunami swells, volcano burns down
+
     renderer.render(scene, camera);
   }
 
@@ -1057,6 +1158,7 @@ export function createScene(canvas, opts = {}) {
     setTimeOfDay,
     spawnEvent, eventCount, raiderCount, clearRaiders,
     setDefenseCounts,
+    startWeather, stopWeather, markRivalCaptured,
     setTouchMove, jump: () => triggerJump(),
     getIslandRadius: () => islandRadius,
   };
