@@ -7,6 +7,27 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 **Release process:** every release updates `README.md`, adds an entry here, and gets
 a git tag (`vX.Y.Z`).
 
+## [1.10.0] — 2027-01-02
+
+The *no-more-stale-builds* release. The upgrade tree fits its menu, and the game now
+updates itself on phones instead of serving week-old cached copies.
+
+### Fixed
+
+- **The upgrade tree was clipped inside the menu.** The modal now keeps its frame fixed
+  and the tree pane scrolls within it, so the whole tree is reachable — no more
+  connector lines running off the edges. The menu is also trimmed a touch on phones
+  (82vh instead of 90vh).
+- **Phones kept playing stale builds.** GitHub Pages caches for up to 10 minutes, so a
+  phone could sit on an old version long after a fix shipped (this is why the button
+  overlap kept "coming back" — it was already fixed in v1.9.0). The game now ships a
+  **service worker**: network-first, so releases load immediately, with a cached copy
+  as fallback when offline. Asset URLs are versioned per release too.
+
+### Added
+
+- `sw.js` service worker + `?v=` versioned asset references (bumped every release).
+
 ## [1.9.0] — 2027-01-02
 
 The *button hygiene* release — no overlaps, a roomier landscape drawer, and real

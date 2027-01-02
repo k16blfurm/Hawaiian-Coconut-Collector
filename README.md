@@ -107,6 +107,8 @@ then open <http://localhost:8734> in your browser.
 
 - Vanilla JS + Three.js r160 (`vendor/three.module.js`) — no build step, no CDN.
 - HUD, shop, and menu are plain HTML/CSS; the upgrade tree is inline SVG.
+- A service worker (`sw.js`) keeps the game fresh — network-first so releases load
+  immediately on phones, with a cache fallback so it still runs offline.
 - Progress persists via `localStorage` (key `hawaiian-clicker-save-v1`).
 
 ## Releasing
